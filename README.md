@@ -1,0 +1,37 @@
+# Jonathan Zirkle · Engineering Portfolio
+
+The five exhibits run in the browser from typed, synthetic engineering models. The structural steel connection is the landing exhibit. The viewer supports touch orbit and pinch zoom, component selection, assembly isolation, exploded views, and projected annotation leaders. The inspector and material schedule use the same component records as the renderer.
+
+## Run locally
+
+Use Node.js 22.24.0, then run `npm ci` and `npm run dev`. Open the URL printed by Vite. `npm test` exercises the models and `npm run build` produces a standalone static site in `dist/`.
+
+```sh
+docker build -t jz-portfolio .
+docker run --rm -p 8080:8080 jz-portfolio
+```
+
+## Engineering assumptions
+
+- Model coordinates and geometry dimensions are in metres. Displayed lengths are in millimetres and masses are in kilograms.
+- Steel section calculations use rectangular webs and flanges, gross geometry, and a density of 7,850 kg/m³. Beam inertia uses the centroidal axes of the idealized I-section. Bolt holes, rolled fillets, and coatings are omitted. Each repeated bolt assembly includes its simplified shaft, head, and nut.
+- The weld callout indicates the positive-Z plate face and follows the projected weld line and viewing side. Geometry and quantities are for this illustrative connection.
+- BOM rows group occurrences by designation and material. Material schedules aggregate gross modeled volume multiplied by the density defined in `src/engineering/model.ts`.
+
+## GOLEM telemetry
+
+The default build runs a deterministic simulation in the browser. To enable the optional read-only live tab, set `VITE_TELEMETRY_URL` to a same-origin route such as `/telemetry.json` at build time. For Docker, pass it as a build argument. Deploy the telemetry route separately and publish a payload containing only approved fields.
+
+```json
+{
+  "runId": "example-001",
+  "preset": "Pavilion + character",
+  "generator": "procedural-v1",
+  "seed": 42,
+  "stage": 6,
+  "workers": 3,
+  "artifact": "P-501 / seed-42"
+}
+```
+
+Use `stage` 0–5 for the current stage, or 6 for completion. The adapter performs a periodic GET without credentials. Keep private worker identifiers, infrastructure addresses, and secrets out of the published feed.
