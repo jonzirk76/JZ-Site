@@ -8,6 +8,7 @@ export type CameraAction = { type: 'reset' | 'focus'; revision: number }
 
 interface SceneProps {
   exhibit: Exhibit
+  parameter: number
   components: Component[]
   selected: string
   exploded: boolean
@@ -21,6 +22,12 @@ function geometryFor(solid: Solid) {
   if (solid.kind === 'box') return new THREE.BoxGeometry()
   if (solid.kind === 'cylinder') return new THREE.CylinderGeometry(1, 1, 1, solid.sides ?? 20)
   const section = new THREE.Shape()
+  if (solid.kind === 'prism') {
+    section.moveTo(...solid.outline[0])
+    for (const point of solid.outline.slice(1)) section.lineTo(...point)
+    section.closePath()
+    return new THREE.ExtrudeGeometry(section, { depth: solid.toZ - solid.fromZ, bevelEnabled: false }).translate(0, 0, solid.fromZ)
+  }
   section.moveTo(0, 0)
   section.lineTo(1, 0)
   section.lineTo(0, 1)
@@ -29,6 +36,7 @@ function geometryFor(solid: Solid) {
 }
 
 function transformFor(solid: Solid) {
+  if (solid.kind === 'prism') return new THREE.Matrix4()
   const center = new THREE.Vector3()
   const rotation = new THREE.Quaternion()
   const scale = new THREE.Vector3()
@@ -143,8 +151,10 @@ export default function Scene(props: SceneProps) {
     const bodyMaterial = new THREE.MeshStandardMaterial({ roughness: 0.53, metalness: 0.46 })
     const entries = props.components.flatMap(component => component.solids.map(solid => ({ component, solid, transform: transformFor(solid) })))
     const batches = new Map<string, typeof entries>()
-    for (const entry of entries) {
-      const key = entry.solid.kind === 'cylinder' ? `cylinder-${entry.solid.sides ?? 20}` : entry.solid.kind
+    for (const [index, entry] of entries.entries()) {
+      const { solid } = entry
+      const key = solid.kind === 'prism' ? `prism-${index}`
+        : solid.kind === 'cylinder' ? `cylinder-${solid.sides ?? 20}` : solid.kind
       if (!batches.has(key)) batches.set(key, [])
       batches.get(key)!.push(entry)
     }
@@ -196,7 +206,9 @@ export default function Scene(props: SceneProps) {
       height = Math.max(container.clientHeight, 1)
       const ratio = width / height
       const minimumHeight = props.exhibit.id === 'steel' ? (ratio < 1.1 ? 4.05 : 3.74) : 3.5
-      const vertical = Math.max(minimumHeight, (props.exhibit.id === 'steel' ? 2.85 : 4.0) / ratio)
+      const minimumWidth = props.exhibit.id === 'trusses' ? props.parameter / 1000 + 1.2
+        : props.exhibit.id === 'steel' ? 2.85 : 4.0
+      const vertical = Math.max(minimumHeight, minimumWidth / ratio)
       camera.top = vertical / 2
       camera.bottom = -vertical / 2
       camera.left = -vertical / 2 * ratio
@@ -342,7 +354,8 @@ export default function Scene(props: SceneProps) {
         const component = props.components.find(item => item.id === selected)
         if (action.type === 'focus' && component) {
           const target = new THREE.Vector3(...component.anchor).addScaledVector(new THREE.Vector3(...component.explode), explode)
-          const zoom = component.id.startsWith('bolt-') || component.id === 'weld' ? 3.35 : 1.7
+          const zoom = component.id.startsWith('screw-') ? 4.5
+            : component.id.startsWith('bolt-') || component.id === 'weld' ? 3.35 : 1.7
           flight = { target, position: camera.position.clone().sub(controls.target).add(target), zoom }
         } else flight = { target: homeTarget, position: homePosition, zoom: 1 }
       }
@@ -406,7 +419,7 @@ export default function Scene(props: SceneProps) {
       renderer.domElement.remove()
       for (const { element } of callouts) element.remove()
     }
-  }, [props.components, props.exhibit])
+  }, [props.components, props.exhibit, props.parameter])
 
   return <><div className="scene-canvas" ref={host} /><div className="scene-annotations" ref={labels} aria-hidden="true" /><div className="axis-widget" ref={axes} aria-hidden="true" hidden={failed}><span><b>X</b></span><span><b>Y</b></span><span><b>Z</b></span><i /></div>{failed && <div className="scene-fallback"><strong>3D view unavailable</strong><span>This browser could not start WebGL. Component details and materials are available in the inspector.</span></div>}</>
 }

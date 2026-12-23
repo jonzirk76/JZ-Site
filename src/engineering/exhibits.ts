@@ -1,5 +1,5 @@
 import { box, cylinder, distance, mm } from './model.ts'
-import type { Component, Exhibit, Material, Solid, Vec3 } from './model.ts'
+import type { Component, Exhibit, Material, Point2, Solid, Vec3 } from './model.ts'
 
 function component(id: string, designation: string, name: string, assembly: string, material: Material, anchor: Vec3, explode: Vec3, solids: Solid[], details: Partial<Component> = {}): Component {
   return { id, designation, name, assembly, material, anchor, explode, solids, description: '', properties: {}, ...details }
@@ -70,42 +70,110 @@ function steel(span: number) {
   return parts
 }
 
-function linearBox(from: Vec3, to: Vec3, depth: number, width: number) {
-  return box([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2], [distance(from, to), depth, width], Math.atan2(to[1] - from[1], to[0] - from[0]))
-}
-
 function truss(span: number) {
   const length = span / 1000
-  const pitch = 0.41
-  const left: Vec3 = [-length / 2, 0.19, 0]
-  const right: Vec3 = [length / 2, 0.19, 0]
-  const peak: Vec3 = [0, 0.19 + length * pitch / 2, 0]
+  const heelY = 0.23
+  const rise = length * 0.41 / 2
+  const nodes: Point2[] = [[-length / 2, heelY], [0, heelY + rise], [length / 2, heelY]]
+  const chordHalfDepth = 0.065
+  const chordThickness = 0.002
+  const front = 0.04
+  const chordInside = front - chordThickness
+  const webThickness = 0.0015
+  const webInside = chordInside - webThickness
   const parts: Component[] = []
-  const add = (id: string, code: string, name: string, group: string, from: Vec3, to: Vec3, gauge: number, offset: Vec3) => {
-    const member = linearBox(from, to, 0.13, 0.08)
-    if (member.kind !== 'box') return
-    const angle = member.angle ?? 0
-    const [x, y] = member.center
-    const walls = [-1, 1].map(side => box([x - Math.sin(angle) * side * 0.064, y + Math.cos(angle) * side * 0.064, 0], [member.size[0], gauge, 0.08], angle))
-    walls.push(box([x, y, -0.039], [member.size[0], 0.13 - 2 * gauge, gauge], angle))
-    parts.push(component(id, code, name, group, 'steel', member.center, offset, walls, {
-      description: 'A formed channel sized from the truss node coordinates.',
-      properties: { Length: mm(member.size[0]), Gauge: `${gauge * 1000} mm`, Profile: '130 × 80 channel' },
-      annotation: id === 'top-left' ? { label: 'Top chord', anchor: member.center, placement: 'left' } : undefined,
+  const chordLines = nodes.map((from, index) => {
+    const to = nodes[(index + 1) % nodes.length]
+    const dx = to[0] - from[0]
+    const dy = to[1] - from[1]
+    const length = Math.hypot(dx, dy)
+    return { from, to, length, direction: [dx / length, dy / length] as Point2, normal: [-dy / length, dx / length] as Point2 }
+  })
+  const dot = (a: Point2, b: Point2) => a[0] * b[0] + a[1] * b[1]
+  const translate = (point: Point2, direction: Point2, amount: number): Point2 => [point[0] + direction[0] * amount, point[1] + direction[1] * amount]
+  const signedDistance = ({ from, normal }: typeof chordLines[number], point: Point2) => (point[0] - from[0]) * normal[0] + (point[1] - from[1]) * normal[1]
+  const prism = (outline: Point2[], fromZ: number, toZ: number): Solid => ({ kind: 'prism', outline, fromZ, toZ })
+  const miter = (index: number, offset: number) => {
+    const line = chordLines[index]
+    const previous = chordLines[(index + nodes.length - 1) % nodes.length]
+    const origin = translate(line.from, line.normal, offset)
+    return translate(origin, line.direction, (offset - signedDistance(previous, origin)) / dot(previous.normal, line.direction))
+  }
+
+  const chords = [
+    { id: 'top-left', code: 'TC-01', name: 'Top chord', position: 'Left', explode: [-0.19, 0.35, 0.06] },
+    { id: 'top-right', code: 'TC-01', name: 'Top chord', position: 'Right', explode: [0.19, 0.35, 0.06] },
+    { id: 'bottom', code: 'BC-01', name: 'Bottom chord', position: 'Bottom', explode: [0, -0.31, 0] },
+  ] as const
+  for (const [index, { id, code, name, position, explode }] of chords.entries()) {
+    const { from, to, length } = chordLines[index]
+    const next = (index + 1) % nodes.length
+    const strip = (inner: number, outer: number) => [miter(index, inner), miter(next, inner), miter(next, outer), miter(index, outer)]
+    const anchor: Vec3 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, front]
+    parts.push(component(id, code, name, 'Chords', 'steel', anchor, explode, [
+      prism(strip(-chordHalfDepth, chordHalfDepth), chordInside, front),
+      prism(strip(-chordHalfDepth, -chordHalfDepth + chordThickness), -front, chordInside),
+      prism(strip(chordHalfDepth - chordThickness, chordHalfDepth), -front, chordInside),
+    ], {
+      description: 'A cold-formed C-channel. Truss webs extend between its flanges and fasten through the flat face.',
+      properties: { Profile: '130 × 80 mm C-channel', Thickness: '2 mm', 'Centerline length': mm(length), Position: position },
+      annotation: index === 0 ? { label: 'C-channel chord', anchor, placement: 'left' } : undefined,
     }))
   }
-  add('top-left', 'TC-01', 'Top chord', 'Chords', left, peak, 0.002, [-0.15, 0.32, 0])
-  add('top-right', 'TC-01', 'Top chord', 'Chords', peak, right, 0.002, [0.15, 0.32, 0])
-  add('bottom', 'BC-01', 'Bottom chord', 'Chords', left, right, 0.002, [0, -0.3, 0])
-  const leftTop: Vec3 = [-length / 4, (peak[1] + left[1]) / 2, 0]
-  const rightTop: Vec3 = [length / 4, (peak[1] + right[1]) / 2, 0]
-  const mid: Vec3 = [0, 0.19, 0]
-  add('web-left', 'WB-01', 'Diagonal web', 'Web members', leftTop, mid, 0.0015, [-0.2, 0, 0.42])
-  add('web-right', 'WB-01', 'Diagonal web', 'Web members', mid, rightTop, 0.0015, [0.2, 0, 0.42])
-  add('king', 'WB-02', 'King post', 'Web members', mid, peak, 0.0015, [0, 0, -0.42])
-  for (const [index, anchor] of [left, right, peak, leftTop, rightTop, mid].entries()) {
-    const [x, y] = anchor
-    parts.push(component(`gusset-${index}`, 'GP-01', 'Gusset plate', 'Connections', 'steel', [x, y, 0.049], [0, 0, 0.38], [box([x, y, 0.049], [0.20, 0.13, 0.008])], { properties: { Thickness: '8 mm' } }))
+
+  const webs = [
+    { id: 'web-left', code: 'WB-01', name: 'Diagonal web', position: 'Left', from: [-length / 4, heelY + rise / 2], to: [-0.16, heelY], explode: [-0.18, 0, -0.38] },
+    { id: 'web-right', code: 'WB-01', name: 'Diagonal web', position: 'Right', from: [length / 4, heelY + rise / 2], to: [0.16, heelY], explode: [0.18, 0, -0.38] },
+    { id: 'king', code: 'WB-02', name: 'King post', position: 'Center', from: nodes[1], to: [0, heelY], explode: [0, 0, -0.46] },
+  ] as const
+  for (const { id, code, name, position, from, to, explode } of webs) {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1])
+    const direction: Point2 = [(to[0] - from[0]) / length, (to[1] - from[1]) / length]
+    const normal: Point2 = [-direction[1], direction[0]]
+    // Intersect a line along the web with the three offset chord centerlines.
+    const ends = (across: number, chordOffset: number) => {
+      const origin = translate(from, normal, across)
+      let start = -Infinity
+      let end = Infinity
+      for (const line of chordLines) {
+        const rate = dot(line.normal, direction)
+        if (Math.abs(rate) < 1e-9) continue
+        const limit = (chordOffset - signedDistance(line, origin)) / rate
+        if (rate < 0) start = Math.max(start, limit)
+        else end = Math.min(end, limit)
+      }
+      return [translate(origin, direction, start), translate(origin, direction, end)] as const
+    }
+    const halfDepth = 0.025
+    const strip = (low: number, high: number) => {
+      const [lowStart, lowEnd] = ends(low, 0.044)
+      const [highStart, highEnd] = ends(high, 0.044)
+      return [lowStart, lowEnd, highEnd, highStart]
+    }
+    const [start, end] = ends(0, 0.044)
+    const anchor: Vec3 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, chordInside]
+    parts.push(component(id, code, name, 'Web members', 'steel', anchor, explode, [
+      prism(strip(-halfDepth, halfDepth), webInside, chordInside),
+      prism(strip(-halfDepth, -halfDepth + webThickness), chordInside - 0.045, webInside),
+      prism(strip(halfDepth - webThickness, halfDepth), chordInside - 0.045, webInside),
+    ], {
+      description: 'A smaller C-channel nested at each end inside a chord and secured by two self-drilling screws per end.',
+      properties: { Profile: '50 × 45 mm C-channel', Thickness: '1.5 mm', 'Centerline length': mm(Math.hypot(end[0] - start[0], end[1] - start[1])), Position: position },
+    }))
+
+    for (const [column, across] of [-0.012, 0.012].entries()) {
+      for (const [joint, [x, y]] of ends(across, 0.012).entries()) {
+        const screwAnchor: Vec3 = [x, y, front + 0.004]
+        parts.push(component(`screw-${id}-${joint}-${column}`, 'SC-01', 'Self-drilling screw', 'Web-to-chord fasteners', 'fastener', screwAnchor, [0, 0, 0.24 + column * 0.065], [
+          cylinder([x, y, front - 0.013], [x, y, front], 0.00275),
+          cylinder([x, y, front], screwAnchor, 0.0056, 6),
+        ], {
+          description: 'The screw passes through the chord face and the nested web. The model uses a simplified shank and hex head.',
+          properties: { Diameter: '5.5 mm', 'Shank length': '13 mm', Position: `${position} web, ${joint === 0 ? 'top' : 'bottom'} ${column + 1}` },
+          annotation: id === 'web-right' && joint === 0 && column === 1 ? { label: 'Web-to-chord screw', anchor: screwAnchor, placement: 'right' } : undefined,
+        }))
+      }
+    }
   }
   return parts
 }
@@ -201,9 +269,9 @@ function procedural(seed: number) {
 }
 
 export const exhibits: Exhibit[] = [
-  { id: 'trusses', number: '01', title: 'Light-gauge trusses', category: 'Cold-formed steel', modelId: 'T-101', assembly: 'Gable roof truss', description: 'A parameterized gable truss with formed channels, web members, and gusset plates.', parameter: { label: 'Truss span', unit: 'mm', min: 3400, max: 5400, step: 200, initial: 4400 }, defaultSelection: 'top-left', camera: [3.0, 2.5, 7.8], target: [0, 0.64, 0], generate: truss },
-  { id: 'facade', number: '02', title: 'Facade systems', category: 'Building envelope', modelId: 'F-201', assembly: 'Rainscreen panel assembly', description: 'Modular aluminum cassettes with discrete carrier clips and a rail subframe.', parameter: { label: 'Panel bays', unit: 'bays', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'panel-1-1', camera: [4.3, 2.9, 7.5], target: [0, 1.2, 0], generate: facade },
-  { id: 'steel', number: '03', title: 'Structural steel', category: 'Connections & assemblies', modelId: 'S-301', assembly: 'Beam-to-column connection', description: 'A bolted shear connection with inspectable members, fasteners, and welds.', parameter: { label: 'Beam length', unit: 'mm', min: 1400, max: 3200, step: 100, initial: 2300 }, defaultSelection: 'beam', camera: [4.8, 3.34, 7.2], target: [0.42, 1.38, 0], generate: steel },
-  { id: 'storage', number: '04', title: 'Automated storage', category: 'Material handling', modelId: 'R-401', assembly: 'Rack and shuttle system', description: 'An automated storage and retrieval system with addressable rack positions and a transfer shuttle.', parameter: { label: 'Rack levels', unit: 'levels', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'load-1-1', camera: [4.6, 3.4, 7.1], target: [0, 1.2, 0.35], generate: storage },
-  { id: 'procedural', number: '05', title: 'Procedural assets', category: 'Generative geometry', modelId: 'P-501', assembly: 'Seeded pavilion and character', description: 'A procedural pavilion and modular character generated from one reproducible seed.', parameter: { label: 'Generation seed', unit: '', min: 1, max: 99, step: 1, initial: 42 }, defaultSelection: 'rib-3', camera: [3.4, 2.8, 6.7], target: [-0.08, 0.92, 0], generate: procedural },
+  { id: 'trusses', title: 'Light-gauge trusses', category: 'Cold-formed steel', modelId: 'T-101', assembly: 'Gable roof truss', description: 'A parameterized gable truss with C-channel chords and web members screwed inside them.', parameter: { label: 'Truss span', unit: 'mm', min: 3400, max: 5400, step: 200, initial: 4400 }, defaultSelection: 'top-left', camera: [3.0, 2.5, 7.8], target: [0, 0.64, 0], generate: truss },
+  { id: 'facade', title: 'Facade systems', category: 'Building envelope', modelId: 'F-201', assembly: 'Rainscreen panel assembly', description: 'Modular aluminum cassettes with discrete carrier clips and a rail subframe.', parameter: { label: 'Panel bays', unit: 'bays', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'panel-1-1', camera: [4.3, 2.9, 7.5], target: [0, 1.2, 0], generate: facade },
+  { id: 'steel', title: 'Structural steel', category: 'Connections & assemblies', modelId: 'S-301', assembly: 'Beam-to-column connection', description: 'A bolted shear connection with inspectable members, fasteners, and welds.', parameter: { label: 'Beam length', unit: 'mm', min: 1400, max: 3200, step: 100, initial: 2300 }, defaultSelection: 'beam', camera: [4.8, 3.34, 7.2], target: [0.42, 1.38, 0], generate: steel },
+  { id: 'storage', title: 'Automated storage', category: 'Material handling', modelId: 'R-401', assembly: 'Rack and shuttle system', description: 'An automated storage and retrieval system with addressable rack positions and a transfer shuttle.', parameter: { label: 'Rack levels', unit: 'levels', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'load-1-1', camera: [4.6, 3.4, 7.1], target: [0, 1.2, 0.35], generate: storage },
+  { id: 'procedural', title: 'Procedural assets', category: 'Generative geometry', modelId: 'P-501', assembly: 'Seeded pavilion and character', description: 'A procedural pavilion and modular character generated from one reproducible seed.', parameter: { label: 'Generation seed', unit: '', min: 1, max: 99, step: 1, initial: 42 }, defaultSelection: 'rib-3', camera: [3.4, 2.8, 6.7], target: [-0.08, 0.92, 0], generate: procedural },
 ]

@@ -2,7 +2,8 @@ FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4c
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY index.html tsconfig.json Jonathan_Zirkle_AI_Infrastructure.pdf ./
+COPY index.html tsconfig.json vite.config.ts Jonathan_Zirkle_AI_Infrastructure.pdf ./
+COPY scripts ./scripts
 COPY src ./src
 ARG VITE_TELEMETRY_URL
 ENV VITE_TELEMETRY_URL=$VITE_TELEMETRY_URL

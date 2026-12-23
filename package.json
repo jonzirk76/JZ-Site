@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build --base ./",
+    "build": "tsc --noEmit && node scripts/build.mjs",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test --experimental-test-isolation=none src/engineering/*.test.ts"
   },

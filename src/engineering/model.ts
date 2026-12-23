@@ -1,4 +1,5 @@
 export type Vec3 = readonly [number, number, number]
+export type Point2 = readonly [number, number]
 export type Material = 'steel' | 'fastener' | 'aluminum' | 'polymer' | 'concrete'
 
 export const materials: Record<Material, { label: string; density: number; color: string }> = {
@@ -13,6 +14,7 @@ export type Solid =
   | { kind: 'box'; center: Vec3; size: Vec3; angle?: number }
   | { kind: 'cylinder'; from: Vec3; to: Vec3; radius: number; sides?: number }
   | { kind: 'fillet'; from: Vec3; to: Vec3; leg: number }
+  | { kind: 'prism'; outline: readonly Point2[]; fromZ: number; toZ: number }
 
 export interface Annotation {
   label: string
@@ -47,7 +49,6 @@ export interface Parameter {
 
 export interface Exhibit {
   id: string
-  number: string
   title: string
   category: string
   modelId: string
@@ -67,6 +68,13 @@ export function distance(a: Vec3, b: Vec3) {
 export function solidVolume(solid: Solid) {
   if (solid.kind === 'box') return solid.size[0] * solid.size[1] * solid.size[2]
   if (solid.kind === 'fillet') return solid.leg ** 2 * distance(solid.from, solid.to) / 2
+  if (solid.kind === 'prism') {
+    const twiceArea = solid.outline.reduce((sum, [x, y], index) => {
+      const [nextX, nextY] = solid.outline[(index + 1) % solid.outline.length]
+      return sum + x * nextY - y * nextX
+    }, 0)
+    return Math.abs(twiceArea) * (solid.toZ - solid.fromZ) / 2
+  }
   const area = solid.sides
     ? solid.sides * solid.radius ** 2 * Math.sin(2 * Math.PI / solid.sides) / 2
     : Math.PI * solid.radius ** 2

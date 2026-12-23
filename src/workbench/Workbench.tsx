@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Box, ChevronDown, Crosshair, Layers3, Maximize2, Minimize2, Mouse, ScanLine, Settings2, Tags, RotateCcw, X } from 'lucide-react'
 import { billOfMaterials, componentMass, kg, materials, scheduleMaterials, sectionProperties } from '../engineering/model.ts'
 import type { Exhibit } from '../engineering/model.ts'
@@ -7,6 +7,8 @@ import type { CameraAction } from './Scene.tsx'
 const Scene = lazy(() => import('./Scene.tsx'))
 
 export function Workbench({ exhibit }: { exhibit: Exhibit }) {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
   const [parameter, setParameter] = useState(exhibit.parameter.initial)
   const [draft, setDraft] = useState(String(exhibit.parameter.initial))
   const [selected, setSelected] = useState(exhibit.defaultSelection)
@@ -56,7 +58,9 @@ export function Workbench({ exhibit }: { exhibit: Exhibit }) {
     <div className="workbench-content">
       <div className="viewport">
         <div className="viewport-meta"><span className="online-dot" /><span>3D VIEWPORT</span><span className="viewport-separator" /> <span>ORTHOGRAPHIC</span></div>
-        <Suspense fallback={<div className="scene-fallback">Loading 3D model…</div>}><Scene exhibit={exhibit} components={components} selected={component.id} exploded={exploded} isolated={isolated} annotations={annotations} action={action} onSelect={setSelected} /></Suspense>
+        <Suspense fallback={<div className="scene-fallback">Loading 3D model…</div>}>
+          {mounted ? <Scene exhibit={exhibit} parameter={parameter} components={components} selected={component.id} exploded={exploded} isolated={isolated} annotations={annotations} action={action} onSelect={setSelected} /> : <noscript><div className="scene-fallback">Enable JavaScript to interact with the 3D model.</div></noscript>}
+        </Suspense>
         <div className="view-toolbar" aria-label="3D view controls">
           <button type="button" onClick={() => aim('reset')} title="Reset camera"><RotateCcw size={16} /><span>Reset<span className="wide-toolbar-label"> view</span></span></button>
           <button type="button" aria-pressed={exploded} onClick={() => setExploded(!exploded)} title="Toggle exploded view"><Layers3 size={17} /><span>Explode</span></button>

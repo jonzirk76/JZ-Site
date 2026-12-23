@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { exhibits } from './exhibits.ts'
 import { billOfMaterials, componentMass, distance, scheduleMaterials, sectionProperties, solidVolume } from './model.ts'
+import type { Point2, Solid, Vec3 } from './model.ts'
 
 const byId = Object.fromEntries(exhibits.map(item => [item.id, item]))
 
@@ -53,4 +54,42 @@ test('each facade bay adds three panel cassettes, a rail, and three carrier clip
   const three = billOfMaterials(byId.facade.generate(3))
   const four = billOfMaterials(byId.facade.generate(4))
   assert.deepEqual(four.map((row, index) => row.quantity - three[index].quantity), [3, 1, 3])
+})
+
+test('truss screws pass through the nested webs and C-channel faces at every supported span', () => {
+  function contains(outline: readonly Point2[], [x, y]: Vec3) {
+    const crosses = outline.map(([ax, ay], index) => {
+      const [bx, by] = outline[(index + 1) % outline.length]
+      return (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+    })
+    return crosses.every(value => value > 0) || crosses.every(value => value < 0)
+  }
+  function passesThrough(solid: Solid, shank: Extract<Solid, { kind: 'cylinder' }>) {
+    return solid.kind === 'prism' && shank.from[2] <= solid.fromZ && shank.to[2] >= solid.toZ
+      && contains(solid.outline, shank.from)
+  }
+
+  const { min, max, step } = byId.trusses.parameter
+  for (let span = min; span <= max; span += step) {
+    const components = byId.trusses.generate(span)
+    const chords = components.filter(item => item.assembly === 'Chords')
+    const webs = components.filter(item => item.assembly === 'Web members')
+    const screws = components.filter(item => item.designation === 'SC-01')
+    assert.equal(chords.length, 3)
+    assert.equal(webs.length, 3)
+    assert.equal(screws.length, 12)
+    assert.equal(components.length, 18)
+    assert.equal(billOfMaterials(components).find(row => row.designation === 'SC-01')?.quantity, 12)
+
+    for (const web of webs) {
+      const webScrews = screws.filter(item => item.id.startsWith(`screw-${web.id}-`))
+      assert.equal(webScrews.length, 4)
+      for (const screw of webScrews) {
+        const [shank] = screw.solids
+        assert.ok(shank.kind === 'cylinder')
+        assert.ok(passesThrough(web.solids[0], shank), `${span}: ${screw.id} misses its web`)
+        assert.equal(chords.filter(chord => passesThrough(chord.solids[0], shank)).length, 1, `${span}: ${screw.id} misses its chord`)
+      }
+    }
+  }
 })
