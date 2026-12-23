@@ -4,7 +4,7 @@ The five exhibits run in the browser from typed, synthetic engineering models. T
 
 ## Run locally
 
-Use Node.js 22.24.0, then run `npm ci` and `npm run dev`. Open the URL printed by Vite. `npm test` exercises the models and `npm run build` produces a standalone static site in `dist/`. The build prerenders the homepage, profile, case studies, and GOLEM, and publishes the source files linked from the architecture articles.
+Use Node.js 22.24.0, then run `npm ci` and `npm run dev`. Open the URL printed by Vite. `npm test` exercises the models and `npm run build` produces a standalone static site in `dist/`. The build prerenders the homepage, profile, case studies, and GOLEM, and publishes the source files linked from the case studies.
 
 ```sh
 docker build -t jz-portfolio .
@@ -13,10 +13,10 @@ docker run --rm -p 8080:8080 jz-portfolio
 
 ## Engineering assumptions
 
-- Model coordinates and geometry dimensions are in metres. Displayed lengths are in millimetres and masses are in kilograms.
-- Steel section calculations use rectangular webs and flanges, gross geometry, and a density of 7,850 kg/m³. Beam inertia uses the centroidal axes of the idealized I-section. Bolt holes, rolled fillets, and coatings are omitted. Each repeated bolt assembly includes its simplified shaft, head, and nut.
+- The exhibits use inch-based dimensions. The truss span adjusts in 1 ft increments and the steel beam length in 6 in increments. The viewer and schedules display imperial units. Geometry and material calculations use SI internally.
+- Steel section calculations use rectangular webs and flanges, gross geometry, and a density of about 490.1 lb/ft³. Beam inertia uses the centroidal axes of the idealized I-section. Bolt holes, rolled fillets, and coatings are omitted. Each repeated bolt assembly includes its simplified shaft, head, and nut.
 - The weld callout indicates the positive-Z plate face and follows the projected weld line and viewing side. Geometry and quantities are for this illustrative connection.
-- The light-gauge truss models mitered C-channel chords, nested channel webs, and simplified self-drilling screws. Threads and hole deductions are omitted from the gross quantities.
+- The light-gauge truss uses a 5:12 pitch and a 12 in horizontal overhang at each eave. The top chords have plumb cuts at the ridge and eaves, and the bottom chord has planar cuts against the top chords at the heels. The model includes nested channel webs and simplified self-drilling screws. Threads and hole deductions are omitted from the gross quantities.
 - BOM rows group occurrences by designation and material. Material schedules aggregate gross modeled volume multiplied by the density defined in `src/engineering/model.ts`.
 
 ## GOLEM telemetry
@@ -27,7 +27,7 @@ The default build runs a deterministic simulation in the browser. To enable the 
 {
   "runId": "example-001",
   "preset": "Pavilion + character",
-  "generator": "procedural-v1",
+  "generator": "procedural-v2",
   "seed": 42,
   "stage": 6,
   "workers": 3,

@@ -17,7 +17,7 @@ export interface Telemetry {
   artifact: string
 }
 
-export const simulation: Telemetry = { runId: 'DEMO-042', preset: 'Pavilion + character', generator: 'procedural-v1', seed: 42, stage: 0, workers: 3, artifact: 'P-501 / seed-42' }
+export const simulation: Telemetry = { runId: 'DEMO-042', preset: 'Pavilion + character', generator: 'procedural-v2', seed: 42, stage: 0, workers: 3, artifact: 'P-501 / seed-42' }
 
 const endpoint: string | undefined = import.meta.env.VITE_TELEMETRY_URL
 export const liveAvailable = Boolean(endpoint?.startsWith('/') && !endpoint.startsWith('//'))

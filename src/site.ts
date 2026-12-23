@@ -14,8 +14,8 @@ export const pages = {
   },
   'case-studies': {
     file: 'case-studies.html',
-    title: 'Engineering Case Studies & Architecture | Jonathan Zirkle',
-    description: 'Case studies and source code for engineering data pipelines, parametric modeling, and reproducible distributed generation.',
+    title: 'Engineering Case Studies | Jonathan Zirkle',
+    description: 'How native AutoCAD traversal through side databases enabled bulk ingestion and agent-orchestrated edits to production drawings. Explore parametric modeling and distributed generation.',
   },
   golem: {
     file: 'golem.html',

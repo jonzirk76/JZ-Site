@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { exhibits } from './exhibits.ts'
-import { billOfMaterials, componentMass, distance, scheduleMaterials, sectionProperties, solidVolume } from './model.ts'
+import { billOfMaterials, componentMass, distance, feet, inches, scheduleMaterials, sectionProperties, solidVolume } from './model.ts'
 import type { Point2, Solid, Vec3 } from './model.ts'
 
 const byId = Object.fromEntries(exhibits.map(item => [item.id, item]))
@@ -34,26 +34,57 @@ for (const exhibit of exhibits) {
 }
 
 test('steel gross section mass agrees with wide-flange geometry and fasteners aggregate by designation', () => {
-  const components = byId.steel.generate(2300)
+  const length = 7.5
+  const components = byId.steel.generate(length)
   const beam = components.find(item => item.id === 'beam')!
   const section = sectionProperties(beam.section!)
-  assert.ok(Math.abs(section.area - 0.016486) < 1e-10)
+  assert.ok(Math.abs(section.area / inches(1) ** 2 - 26.5) < 1e-10)
   assert.ok(section.majorInertia > section.minorInertia)
-  assert.ok(Math.abs(componentMass(beam) - section.area * 2.3 * 7850) < 1e-10)
+  assert.ok(Math.abs(componentMass(beam) - section.area * feet(length) * 7850) < 1e-10)
   const rows = billOfMaterials(components)
   assert.equal(rows.find(row => row.designation === 'F-01')?.quantity, 4)
   assert.equal(rows.find(row => row.designation === 'F-02')?.quantity, 4)
   const weldComponent = components.find(item => item.id === 'weld')!
   const weld = weldComponent.annotation!.weld!
-  assert.ok(Math.abs(distance(weld.from, weld.to) - 0.25) < 1e-10)
+  assert.ok(Math.abs(distance(weld.from, weld.to) - inches(10)) < 1e-10)
   assert.equal(weld.side, 'near')
-  assert.ok(Math.abs(componentMass(weldComponent) - 0.035325) < 1e-9)
+  assert.ok(Math.abs(componentMass(weldComponent) - 0.3125 * inches(1) ** 3 * 7850) < 1e-9)
 })
 
 test('each facade bay adds three panel cassettes, a rail, and three carrier clips', () => {
   const three = billOfMaterials(byId.facade.generate(3))
   const four = billOfMaterials(byId.facade.generate(4))
   assert.deepEqual(four.map((row, index) => row.quantity - three[index].quantity), [3, 1, 3])
+})
+
+test('truss chord webs and flanges share each end plane, with 12-inch horizontal eaves', () => {
+  const { min, max, step } = byId.trusses.parameter
+  for (let span = min; span <= max; span += step) {
+    const chords = byId.trusses.generate(span).filter(item => item.assembly === 'Chords')
+    const halfSpan = feet(span) / 2
+    const eaveX = halfSpan + inches(12)
+    const heelY = inches(9)
+    const pitch = 5 / 12
+    const chordDrop = inches(2.5) * Math.hypot(1, pitch)
+    for (const chord of chords) {
+      for (const solid of chord.solids) {
+        assert.equal(solid.kind, 'prism')
+        const [startLow, endLow, endHigh, startHigh] = solid.outline
+        if (chord.id === 'bottom') {
+          for (const [x, y] of [startLow, startHigh]) {
+            assert.ok(Math.abs(y - (heelY + pitch * (halfSpan - x) - chordDrop)) < 1e-10)
+          }
+          for (const [x, y] of [endLow, endHigh]) {
+            assert.ok(Math.abs(y - (heelY + pitch * (halfSpan + x) - chordDrop)) < 1e-10)
+          }
+        } else {
+          const [startX, endX] = chord.id === 'top-left' ? [-eaveX, 0] : [0, eaveX]
+          for (const [x] of [startLow, startHigh]) assert.ok(Math.abs(x - startX) < 1e-10)
+          for (const [x] of [endLow, endHigh]) assert.ok(Math.abs(x - endX) < 1e-10)
+        }
+      }
+    }
+  }
 })
 
 test('truss screws pass through the nested webs and C-channel faces at every supported span', () => {

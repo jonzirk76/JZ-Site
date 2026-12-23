@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { materials } from '../engineering/model.ts'
+import { trussOverhang } from '../engineering/exhibits.ts'
+import { feet, materials } from '../engineering/model.ts'
 import type { Component, Exhibit, Solid, Vec3 } from '../engineering/model.ts'
 
 export type CameraAction = { type: 'reset' | 'focus'; revision: number }
@@ -127,7 +128,7 @@ export default function Scene(props: SceneProps) {
     const rim = new THREE.DirectionalLight('#9fa8ac', 1.65)
     rim.position.set(4, 3, -4)
     scene.add(rim)
-    const grid = new THREE.GridHelper(24, 48, '#3a4b56', '#25343e')
+    const grid = new THREE.GridHelper(feet(80), 40, '#3a4b56', '#25343e')
     grid.position.y = -0.074
     grid.material.transparent = true
     grid.material.opacity = 0.43
@@ -206,7 +207,7 @@ export default function Scene(props: SceneProps) {
       height = Math.max(container.clientHeight, 1)
       const ratio = width / height
       const minimumHeight = props.exhibit.id === 'steel' ? (ratio < 1.1 ? 4.05 : 3.74) : 3.5
-      const minimumWidth = props.exhibit.id === 'trusses' ? props.parameter / 1000 + 1.2
+      const minimumWidth = props.exhibit.id === 'trusses' ? feet(props.parameter + 2) + 2 * trussOverhang
         : props.exhibit.id === 'steel' ? 2.85 : 4.0
       const vertical = Math.max(minimumHeight, minimumWidth / ratio)
       camera.top = vertical / 2

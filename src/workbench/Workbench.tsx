@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Box, ChevronDown, Crosshair, Layers3, Maximize2, Minimize2, Mouse, ScanLine, Settings2, Tags, RotateCcw, X } from 'lucide-react'
-import { billOfMaterials, componentMass, kg, materials, scheduleMaterials, sectionProperties } from '../engineering/model.ts'
+import { billOfMaterials, componentMass, feet, formatPounds, inches, materials, scheduleMaterials, sectionProperties } from '../engineering/model.ts'
 import type { Exhibit } from '../engineering/model.ts'
 import type { CameraAction } from './Scene.tsx'
 
 const Scene = lazy(() => import('./Scene.tsx'))
+const sectionNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const steelDensity = formatPounds(materials.steel.density * feet(1) ** 3)
 
 export function Workbench({ exhibit }: { exhibit: Exhibit }) {
   const [mounted, setMounted] = useState(false)
@@ -51,7 +53,7 @@ export function Workbench({ exhibit }: { exhibit: Exhibit }) {
         <div className="parameter-header"><h3>Model parameters</h3><button type="button" className="square-button" onClick={() => setSettings(false)} aria-label="Close parameters"><X size={16} /></button></div>
         <label htmlFor="model-parameter">{exhibit.parameter.label}</label>
         <div className="number-input"><input id="model-parameter" type="number" required value={draft} min={exhibit.parameter.min} max={exhibit.parameter.max} step={exhibit.parameter.step} onChange={event => setDraft(event.target.value)} /><span>{exhibit.parameter.unit}</span></div>
-        <p>{exhibit.parameter.min.toLocaleString('en-US')}–{exhibit.parameter.max.toLocaleString('en-US')} {exhibit.parameter.unit}</p>
+        <p>{exhibit.parameter.min.toLocaleString('en-US')}–{exhibit.parameter.max.toLocaleString('en-US')} {exhibit.parameter.unit}{exhibit.parameter.unit === 'ft' && ` · ${exhibit.parameter.step} ft increments`}</p>
         <button className="button-primary" type="submit"><RotateCcw size={15} /> Regenerate assembly</button>
       </form>}
     </div>
@@ -83,26 +85,26 @@ export function Workbench({ exhibit }: { exhibit: Exhibit }) {
           {component.description && <p className="component-description">{component.description}</p>}
           <dl className="property-list">
             {Object.entries(component.properties).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            {section && <div><dt>Section area</dt><dd>{Math.round(section.area * 1e6).toLocaleString('en-US')} mm²</dd></div>}
-            <div><dt>Calculated mass</dt><dd>{kg(componentMass(component))}</dd></div>
+            {section && <div><dt>Section area</dt><dd>{sectionNumber.format(section.area / inches(1) ** 2)} in²</dd></div>}
+            <div><dt>Calculated mass</dt><dd>{formatPounds(componentMass(component))}</dd></div>
           </dl>
           <button className="focus-button" type="button" onClick={() => aim('focus')}><Crosshair size={16} /> Focus component</button>
           {section && <details className="calculation-details"><summary>Section properties &amp; assumptions</summary><dl className="property-list">
-            <div><dt>Major-axis inertia</dt><dd>{(section.majorInertia * 1e12).toExponential(3)} mm⁴</dd></div>
-            <div><dt>Minor-axis inertia</dt><dd>{(section.minorInertia * 1e12).toExponential(3)} mm⁴</dd></div>
-          </dl><p>Idealized rectangular web and flanges. Gross volume × 7,850 kg/m³. Fillets and hole deductions are omitted.</p></details>}
+            <div><dt>Major-axis inertia</dt><dd>{sectionNumber.format(section.majorInertia / inches(1) ** 4)} in⁴</dd></div>
+            <div><dt>Minor-axis inertia</dt><dd>{sectionNumber.format(section.minorInertia / inches(1) ** 4)} in⁴</dd></div>
+          </dl><p>Idealized rectangular web and flanges. Gross volume × {steelDensity}/ft³. Fillets and hole deductions are omitted.</p></details>}
         </div> : <div className="inspector-content bom-content">
           <div className="bom-title"><h3>Assembly quantities</h3><span>{components.length} parts</span></div>
           <p className="component-description">Select a row to inspect its first component in the 3D view.</p>
           <table className="bom-table"><thead><tr><th scope="col">Component</th><th scope="col">Qty</th><th scope="col">Mass</th></tr></thead><tbody>
-            {rows.map(row => <tr key={row.designation} className={row.ids.includes(component.id) ? 'current-row' : ''}><th scope="row"><button type="button" onClick={() => setSelected(row.ids[0])}><b>{row.designation}</b> {row.name}</button></th><td>{row.quantity}</td><td>{kg(row.mass)}</td></tr>)}
+            {rows.map(row => <tr key={row.designation} className={row.ids.includes(component.id) ? 'current-row' : ''}><th scope="row"><button type="button" onClick={() => setSelected(row.ids[0])}><b>{row.designation}</b> {row.name}</button></th><td>{row.quantity}</td><td>{formatPounds(row.mass)}</td></tr>)}
           </tbody></table>
           <h4>Material schedule</h4>
-          <dl className="property-list">{schedule.map(row => <div key={row.material}><dt>{materials[row.material].label}</dt><dd>{kg(row.mass)}</dd></div>)}</dl>
+          <dl className="property-list">{schedule.map(row => <div key={row.material}><dt>{materials[row.material].label}</dt><dd>{formatPounds(row.mass)}</dd></div>)}</dl>
         </div>}
-        <div className="inspector-total"><span>Assembly mass</span><strong>{kg(total)}</strong></div>
+        <div className="inspector-total"><span>Assembly mass</span><strong>{formatPounds(total)}</strong></div>
       </aside>
     </div>
-    <div className="workbench-footer"><span className="mouse-hint"><Mouse size={13} /> Drag to orbit <i /> Scroll to zoom <i /> Click a part to inspect</span><span className="touch-hint">Drag to orbit <i /> Pinch to zoom <i /> Tap a part</span><span className="view-units"><b>{components.length}</b> components <i /> SI units</span></div>
+    <div className="workbench-footer"><span className="mouse-hint"><Mouse size={13} /> Drag to orbit <i /> Scroll to zoom <i /> Click a part to inspect</span><span className="touch-hint">Drag to orbit <i /> Pinch to zoom <i /> Tap a part</span><span className="view-units"><b>{components.length}</b> components <i /> Imperial units</span></div>
   </section>
 }

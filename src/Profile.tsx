@@ -7,12 +7,12 @@ const experience = [
     role: 'Senior Project Designer, AS/RS Engineering',
     dates: '2026–present',
     highlights: [
+      'Moved a core AutoCAD drawing traversal into side databases, cutting runtime from about 77 seconds to 54 milliseconds. The change enabled bulk ingestion and an agentic toolchain that orchestrates edits to production drawings.',
       'Built ingestion pipelines that normalize legacy CAD into canonical engineering data with source provenance, then feed documentation and 3D model generation.',
-      'Moved a core AutoCAD drawing traversal from opening documents programmatically to reading their side databases. Runtime dropped from about 77 seconds to 54 milliseconds, enabling bulk ingestion and workflows that interoperate with drawings people are still editing.',
       'Built geometry and visualization workflows supporting about 250,000 components and established about 3,900 automated tests.',
     ],
     link: './case-studies.html#performance',
-    linkLabel: 'Engineering data case study',
+    linkLabel: 'Native AutoCAD traversal case study',
   },
   {
     company: 'BAMCO Inc.',

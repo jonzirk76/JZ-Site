@@ -51,9 +51,9 @@ export function App({ page }: { page: SitePage }) {
           </div>
         </div>
         <a className="hero-result" href="./case-studies.html#performance">
-          <span className="hero-result-value">~1,426× <ArrowUpRight size={18} aria-hidden="true" /></span>
-          <strong>Faster AutoCAD drawing traversal</strong>
-          <span className="hero-result-detail">77 s → 54 ms with side databases, enabling bulk ingestion and interoperability with drawings still being edited.</span>
+          <strong>Native AutoCAD drawing traversal <ArrowUpRight size={16} aria-hidden="true" /></strong>
+          <span className="hero-result-detail">Learn about how I enabled completely new ways of working with AutoCAD through side databases. These include bulk ingestion and agent-orchestrated edits to production drawings.</span>
+          <span className="hero-result-value">77 s → 54 ms · ~1,426× faster</span>
         </a>
       </section>
       <Workbench key={active.id} exhibit={active} />

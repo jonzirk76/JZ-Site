@@ -117,7 +117,27 @@ export function scheduleMaterials(components: Component[]) {
 
 export const box = (center: Vec3, size: Vec3, angle?: number): Solid => ({ kind: 'box', center, size, angle })
 export const cylinder = (from: Vec3, to: Vec3, radius: number, sides?: number): Solid => ({ kind: 'cylinder', from, to, radius, sides })
-export const mm = (metres: number) => `${Math.round(metres * 1000).toLocaleString('en-US')} mm`
+export const inches = (value: number) => value * 0.0254
+export const feet = (value: number) => inches(value * 12)
+
+function fractionalInches(metres: number, denominator: number) {
+  const ticks = Math.round(metres / inches(1) * denominator)
+  const whole = Math.floor(ticks / denominator)
+  let numerator = ticks % denominator
+  if (numerator === 0) return whole.toLocaleString('en-US')
+  while (numerator % 2 === 0) {
+    numerator /= 2
+    denominator /= 2
+  }
+  return `${whole ? `${whole.toLocaleString('en-US')} ` : ''}${numerator}/${denominator}`
+}
+
+export const formatInches = (metres: number, denominator = 16) => `${fractionalInches(metres, denominator)} in`
+export const formatDimensions = (...values: number[]) => `${values.map(value => fractionalInches(value, 16)).join(' × ')} in`
+
 const massFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 const smallMassFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
-export const kg = (kilos: number) => `${(kilos > 0 && kilos < 0.1 ? smallMassFormat : massFormat).format(kilos)} kg`
+export function formatPounds(kilos: number) {
+  const pounds = kilos / 0.45359237
+  return `${(pounds > 0 && pounds < 1 ? smallMassFormat : massFormat).format(pounds)} lb`
+}
