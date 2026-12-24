@@ -126,6 +126,12 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
 .inspector-tabs button[aria-pressed='true']::after { position: absolute; inset-inline: 0; bottom: -1px; height: 2px; content: ''; background: var(--accent); }
 .inspector-tabs button span { border: 1px solid #38424e; border-radius: 4px; background: #1e262f; padding: 0 4px; color: var(--muted); font: 10px var(--mono); }
 .inspector-content { flex: 1; overflow: auto; padding: 14px 16px 12px; scrollbar-width: thin; scrollbar-color: #40515f transparent; }
+.house-inspector-heading { display: flex; align-items: center; min-height: 45px; padding-inline: 16px; border-bottom: 1px solid var(--line-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.house-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
+.house-inspector-content .property-list, .house-inspector-content .component-description { margin-top: 14px; }
+.house-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; margin-top: 15px; }
+.house-downloads .secondary-link { padding-left: 0; }
+.house-canvas canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .select-label { display: block; font: 500 9px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .075em; margin-bottom: 6px; }
 .component-select { display: flex; position: relative; align-items: center; }
 .component-select select { width: 100%; min-height: 34px; border: 1px solid var(--line); border-radius: 5px; background: #1a2028; color: var(--text); appearance: none; padding: 0 26px 0 8px; font-size: 11px; text-overflow: ellipsis; }
@@ -302,6 +308,8 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
   .inspector { height: auto; min-height: 0; border-left: 0; border-top: 1px solid var(--line); }
   .inspector-tabs { min-height: 44px; }
   .inspector-content { overflow: visible; padding: 12px; }
+  .house-inspector-heading { padding-inline: 12px; }
+  .house-picker .square-button { width: 42px; }
   .component-select select, .focus-button { min-height: 42px; }
   .select-label, .property-list dd { font-size: 11px; }
   .component-select select { font-size: 16px; }

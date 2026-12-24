@@ -5,6 +5,7 @@ RUN npm ci
 COPY index.html tsconfig.json vite.config.ts Jonathan_Zirkle_AI_Infrastructure.pdf ./
 COPY scripts ./scripts
 COPY src ./src
+COPY public ./public
 ARG VITE_TELEMETRY_URL
 ENV VITE_TELEMETRY_URL=$VITE_TELEMETRY_URL
 RUN npm test && npm run build

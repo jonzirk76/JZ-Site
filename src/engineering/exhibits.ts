@@ -284,44 +284,9 @@ function storage(levels: number) {
   return parts
 }
 
-function procedural(seed: number) {
-  let state = seed >>> 0
-  const next = () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 4294967296
-  }
-  const plinth = pointInches(-15.5, 4, 0)
-  const parts: Component[] = [component('plinth', 'AP-01', 'Pavilion plinth', 'Pavilion', 'concrete', plinth, [0, -0.22, 0], [box(plinth, pointInches(115, 8, 57))])]
-  for (let index = 0; index < 7; index++) {
-    const x = -65 + index * 16.5
-    const height = 56 + Math.round(next() * 38) / 2
-    const crown = height + Math.round(next() * 19) / 2
-    const anchor = pointInches(x, crown, -6)
-    const segments = [pointInches(x, 8, -23), pointInches(x, height - 12.5, -19), anchor, pointInches(x, height, 20.5)]
-    parts.push(component(`rib-${index}`, `AR-0${index + 1}`, 'Pavilion rib', 'Pavilion', 'aluminum', anchor, [(index - 3) * 0.12, 0.3, 0], segments.slice(1).map((end, i) => cylinder(segments[i], end, inches(2.5), 8)), { description: 'A reproducible rib profile generated from the seed, with height and crown variation in half-inch increments.', properties: { Seed: String(seed), Crown: formatInches(anchor[1]), Segments: '3' }, annotation: index === 3 ? { label: 'Seeded pavilion rib', anchor, placement: 'left' } : undefined }))
-  }
-  const x = 58
-  const armHeight = 25 + Math.round(next() * 12) / 2
-  const torso = pointInches(x, 29, 6)
-  const headCenter = pointInches(x, 41.25, 6.75)
-  const headSize = pointInches(10.5, 9.5, 9.5)
-  parts.push(component('character-core', 'AC-01', 'Character chassis', 'Character', 'polymer', torso, [0.38, 0.12, 0], [box(torso, pointInches(15, 15, 9.5)), box(headCenter, headSize)], {
-    description: 'An original low-poly character assembled from a seeded chassis and limb proportions.', properties: { Seed: String(seed), Height: formatInches(headCenter[1] + headSize[1] / 2) }, annotation: { label: 'Character chassis', anchor: pointInches(x, 43.5, 11.5), placement: 'right' },
-  }))
-  for (const side of [-1, 1]) {
-    const arm = pointInches(x + side * 9.5, armHeight, 6)
-    const legX = x + side * 4.5
-    const leg = pointInches(legX, 13, 6)
-    parts.push(component(`arm-${side}`, 'AC-02', 'Character arm', 'Character', 'polymer', arm, [side * 0.25, 0.12, 0], [box(arm, pointInches(4.75, 14, 4.75), side * Math.PI / 16)]))
-    parts.push(component(`leg-${side}`, 'AC-03', 'Character leg', 'Character', 'steel', leg, [side * 0.13, -0.22, 0], [box(leg, pointInches(5, 17, 6)), box(pointInches(legX, 2.25, 7), pointInches(6.5, 4.5, 8.5))]))
-  }
-  return parts
-}
-
 export const exhibits: Exhibit[] = [
   { id: 'trusses', title: 'Light-gauge trusses', category: 'Cold-formed steel', modelId: 'T-101', assembly: 'Gable roof truss', description: 'A parameterized gable truss with overhanging C-channel top chords and screwed web members.', parameter: { label: 'Truss span', unit: 'ft', min: 12, max: 18, step: 1, initial: 14 }, defaultSelection: 'top-left', camera: [3.0, 2.5, 7.8], target: [0, 0.64, 0], generate: truss },
   { id: 'facade', title: 'Facade systems', category: 'Building envelope', modelId: 'F-201', assembly: 'Rainscreen panel assembly', description: 'Modular aluminum cassettes with discrete carrier clips and a rail subframe.', parameter: { label: 'Panel bays', unit: 'bays', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'panel-1-1', camera: [4.3, 2.9, 7.5], target: [0, 1.2, 0], generate: facade },
   { id: 'steel', title: 'Structural steel', category: 'Connections & assemblies', modelId: 'S-301', assembly: 'Beam-to-column connection', description: 'A bolted shear connection with inspectable members, fasteners, and welds.', parameter: { label: 'Beam length', unit: 'ft', min: 5, max: 10, step: 0.5, initial: 7.5 }, defaultSelection: 'beam', camera: [4.8, 3.34, 7.2], target: [0.42, 1.38, 0], generate: steel },
   { id: 'storage', title: 'Automated storage', category: 'Material handling', modelId: 'R-401', assembly: 'Rack and shuttle system', description: 'An automated storage and retrieval system with addressable rack positions and a transfer shuttle.', parameter: { label: 'Rack levels', unit: 'levels', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'load-1-1', camera: [4.6, 3.4, 7.1], target: [0, 1.2, 0.35], generate: storage },
-  { id: 'procedural', title: 'Procedural assets', category: 'Generative geometry', modelId: 'P-501', assembly: 'Seeded pavilion and character', description: 'A procedural pavilion and modular character generated from one reproducible seed.', parameter: { label: 'Generation seed', unit: '', min: 1, max: 99, step: 1, initial: 42 }, defaultSelection: 'rib-3', camera: [3.4, 2.8, 6.7], target: [-0.08, 0.92, 0], generate: procedural },
 ]

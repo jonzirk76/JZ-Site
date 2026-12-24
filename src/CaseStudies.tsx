@@ -46,7 +46,7 @@ export default function CaseStudies() {
           <p>The browser simulation traces one job across a three-worker pool. An optional same-origin telemetry adapter validates status snapshots and displays their progress in the same viewer.</p>
           <a className="button-primary" href="./golem.html">Run the GOLEM simulation <ArrowUpRight size={15} aria-hidden="true" /></a>
           <div className="article-links">
-            <a className="secondary-link" href="./#exhibits/procedural">Try the seeded generator <ArrowUpRight size={14} aria-hidden="true" /></a>
+            <a className="secondary-link" href="./#exhibits/procedural">Explore the seeded houses <ArrowUpRight size={14} aria-hidden="true" /></a>
             <a className="secondary-link" href="./source/telemetry.ts.txt">Telemetry adapter code <ArrowUpRight size={14} aria-hidden="true" /></a>
           </div>
         </article>

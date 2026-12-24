@@ -1,6 +1,6 @@
 # Jonathan Zirkle · Engineering Portfolio
 
-The five exhibits run in the browser from typed, synthetic engineering models. The structural steel connection is the landing exhibit. The viewer supports touch orbit and pinch zoom, component selection, assembly isolation, exploded views, and projected annotation leaders. The inspector and material schedule use the same component records as the renderer.
+The structural steel connection is the landing exhibit. The four assembly exhibits support component selection, isolation, exploded views, and projected annotations. Their inspectors and material schedules use the same component records as the renderer. The house sampler displays four seeded GLBs with downloadable models and recipes. All five exhibits support touch orbit and pinch zoom.
 
 ## Run locally
 
@@ -13,11 +13,15 @@ docker run --rm -p 8080:8080 jz-portfolio
 
 ## Engineering assumptions
 
-- The exhibits use inch-based dimensions. The truss span adjusts in 1 ft increments and the steel beam length in 6 in increments. The viewer and schedules display imperial units. Geometry and material calculations use SI internally.
+- The assembly exhibits display imperial units and calculate geometry and material quantities in SI. The truss span adjusts in 1 ft increments and the steel beam length in 6 in increments. The house sampler displays footprints in metres.
 - Steel section calculations use rectangular webs and flanges, gross geometry, and a density of about 490.1 lb/ft³. Beam inertia uses the centroidal axes of the idealized I-section. Bolt holes, rolled fillets, and coatings are omitted. Each repeated bolt assembly includes its simplified shaft, head, and nut.
 - The weld callout indicates the positive-Z plate face and follows the projected weld line and viewing side. Geometry and quantities are for this illustrative connection.
 - The light-gauge truss uses a 5:12 pitch and a 12 in horizontal overhang at each eave. The top chords have plumb cuts at the ridge and eaves, and the bottom chord has planar cuts against the top chords at the heels. The model includes nested channel webs and simplified self-drilling screws. Threads and hole deductions are omitted from the gross quantities.
 - BOM rows group occurrences by designation and material. Material schedules aggregate gross modeled volume multiplied by the density defined in `src/engineering/model.ts`.
+
+## House sampler
+
+The exhibit uses the supplied Switz house sampler exports. To reproduce the adapted GLBs and recipe manifest in `public/house-sampler/`, run `node scripts/modernize-house-sampler.mjs /path/to/extracted/house-sampler/site`. The input directory contains the original `houses.json` and `models/`. The published manifest records the original generator settings and the modernized design values.
 
 ## GOLEM telemetry
 

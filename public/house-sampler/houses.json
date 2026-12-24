@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "seed": 1679031196,
+  "generator": "Coastal Building Generator 0.125.0",
+  "archiveSha256": "f683a296c70e7c59f69ad80d8920742dc8f6a791771601952b9eb14647e8ca21",
+  "blenderVersion": "5.3.1",
+  "houses": [
+    {
+      "id": "house-1",
+      "name": "Alloy house",
+      "settings": {
+        "archetype": "SMALL_FAMILY_HOME",
+        "seed": 1447534932,
+        "generation_mode": "EDITABLE",
+        "width": 9,
+        "depth": 6,
+        "floor_count": 2,
+        "floor_height": 2.8,
+        "roof_type": "PITCHED",
+        "roof_pitch_degrees": 36,
+        "roof_overhang": 0.5,
+        "roof_chimney": false,
+        "roof_tile_courses": false,
+        "cornice_mode": "NONE",
+        "wall_finish": "RECTANGULAR_STONE",
+        "masonry_foundation_height": 0.85,
+        "facade_color": [
+          0.74,
+          0.68,
+          0.55,
+          1
+        ],
+        "roof_color": [
+          0.12,
+          0.15,
+          0.17,
+          1
+        ],
+        "auto_decor_enabled": false,
+        "decoration_density": 0,
+        "plant_density": 0,
+        "weathering": 0,
+        "export_metadata": false
+      },
+      "model": "models/house-1.glb",
+      "bytes": 174960,
+      "sha256": "e1283a0669309e79171d085b6eb66a959b81309fe54ad35d770667179c4dde8c",
+      "design": {
+        "facade": "#9aabb3",
+        "roof": "#293944",
+        "glazing": "#4d98a5",
+        "roofPitchDegrees": 15,
+        "roofOverhang": 0.38
+      }
+    },
+    {
+      "id": "house-2",
+      "name": "Slate house",
+      "settings": {
+        "archetype": "SMALL_FAMILY_HOME",
+        "seed": 546851848,
+        "generation_mode": "EDITABLE",
+        "width": 7.5,
+        "depth": 7.5,
+        "floor_count": 1,
+        "floor_height": 3,
+        "roof_type": "PITCHED",
+        "roof_pitch_degrees": 28,
+        "roof_overhang": 0.65,
+        "roof_chimney": true,
+        "roof_tile_courses": false,
+        "cornice_mode": "NONE",
+        "wall_finish": "RECTANGULAR_STONE",
+        "masonry_foundation_height": 0.85,
+        "facade_color": [
+          0.29,
+          0.43,
+          0.32,
+          1
+        ],
+        "roof_color": [
+          0.115,
+          0.13,
+          0.1,
+          1
+        ],
+        "auto_decor_enabled": false,
+        "decoration_density": 0,
+        "plant_density": 0,
+        "weathering": 0,
+        "export_metadata": false
+      },
+      "model": "models/house-2.glb",
+      "bytes": 126620,
+      "sha256": "0e3009a54fccdf9154403709b930d94bffc9e8435e0ffaf5c3bdd99acff11161",
+      "design": {
+        "facade": "#657885",
+        "roof": "#26343f",
+        "glazing": "#65aeba",
+        "roofPitchDegrees": 11,
+        "roofOverhang": 0.48
+      }
+    },
+    {
+      "id": "house-3",
+      "name": "Harbor house",
+      "settings": {
+        "archetype": "SMALL_FAMILY_HOME",
+        "seed": 1808613890,
+        "generation_mode": "EDITABLE",
+        "width": 6.5,
+        "depth": 7.5,
+        "floor_count": 1,
+        "floor_height": 3,
+        "roof_type": "PITCHED",
+        "roof_pitch_degrees": 32,
+        "roof_overhang": 0.65,
+        "roof_chimney": true,
+        "roof_tile_courses": false,
+        "cornice_mode": "NONE",
+        "wall_finish": "RECTANGULAR_STONE",
+        "masonry_foundation_height": 0.85,
+        "facade_color": [
+          0.56,
+          0.27,
+          0.22,
+          1
+        ],
+        "roof_color": [
+          0.18,
+          0.11,
+          0.095,
+          1
+        ],
+        "auto_decor_enabled": false,
+        "decoration_density": 0,
+        "plant_density": 0,
+        "weathering": 0,
+        "export_metadata": false
+      },
+      "model": "models/house-3.glb",
+      "bytes": 113476,
+      "sha256": "20d45395c68939b81eacefd16147b36e17f1fa95c14c3a1c325c949cd5e7a969",
+      "design": {
+        "facade": "#748e96",
+        "roof": "#293c46",
+        "glazing": "#549eaa",
+        "roofPitchDegrees": 16,
+        "roofOverhang": 0.46
+      }
+    },
+    {
+      "id": "house-4",
+      "name": "Mist house",
+      "settings": {
+        "archetype": "SMALL_FAMILY_HOME",
+        "seed": 1148583430,
+        "generation_mode": "EDITABLE",
+        "width": 7,
+        "depth": 6,
+        "floor_count": 1,
+        "floor_height": 3.2,
+        "roof_type": "PITCHED",
+        "roof_pitch_degrees": 32,
+        "roof_overhang": 0.35,
+        "roof_chimney": true,
+        "roof_tile_courses": false,
+        "cornice_mode": "NONE",
+        "wall_finish": "RECTANGULAR_STONE",
+        "masonry_foundation_height": 0.85,
+        "facade_color": [
+          0.6,
+          0.36,
+          0.17,
+          1
+        ],
+        "roof_color": [
+          0.23,
+          0.095,
+          0.058,
+          1
+        ],
+        "auto_decor_enabled": false,
+        "decoration_density": 0,
+        "plant_density": 0,
+        "weathering": 0,
+        "export_metadata": false
+      },
+      "model": "models/house-4.glb",
+      "bytes": 113472,
+      "sha256": "38faef5d03ac31823a0370bb2e69d1a4211de13d97a8f20527cb602491f63476",
+      "design": {
+        "facade": "#a5b5bd",
+        "roof": "#354551",
+        "glazing": "#488f9e",
+        "roofPitchDegrees": 13,
+        "roofOverhang": 0.36
+      }
+    }
+  ]
+}

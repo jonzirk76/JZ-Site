@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowRight, ArrowUpRight, Box, Boxes, Cpu, Mail, PanelsTopLeft, Triangle } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, Box, Boxes, House, Mail, PanelsTopLeft, Triangle } from 'lucide-react'
 import { exhibits } from './engineering/exhibits.ts'
+import { HouseWorkbench, houseSampler } from './workbench/HouseWorkbench.tsx'
 import { Workbench } from './workbench/Workbench.tsx'
 import CaseStudies from './CaseStudies.tsx'
 import Golem from './Golem.tsx'
@@ -8,7 +9,8 @@ import Profile from './Profile.tsx'
 import { linkedInUrl, pages, specialization } from './site.ts'
 import type { SitePage } from './site.ts'
 
-const exhibitIcons = [Triangle, PanelsTopLeft, Box, Boxes, Cpu]
+const exhibitIndex = [...exhibits, houseSampler]
+const exhibitIcons = [Triangle, PanelsTopLeft, Box, Boxes, House]
 const navigation = [['exhibits', 'Exhibits'], ['golem', 'GOLEM'], ['case-studies', 'Case studies']] as const
 
 export function App({ page }: { page: SitePage }) {
@@ -28,7 +30,9 @@ export function App({ page }: { page: SitePage }) {
   }, [page])
   useEffect(() => { document.title = pages[location.page].title }, [location.page])
 
-  const active = exhibits.find(item => item.id === location.exhibit) ?? exhibits[2]
+  const activeModel = exhibits.find(item => item.id === location.exhibit) ?? exhibits[2]
+  const showHouseSampler = location.exhibit === houseSampler.id
+  const activeId = showHouseSampler ? houseSampler.id : activeModel.id
 
   return <>
     <a className="skip-link" href="#main-content" onClick={event => { event.preventDefault(); document.querySelector('main')?.scrollIntoView(); document.querySelector('main')?.focus() }}>Skip to content</a>
@@ -56,16 +60,16 @@ export function App({ page }: { page: SitePage }) {
           <span className="hero-result-value">77 s → 54 ms · ~1,426× faster</span>
         </a>
       </section>
-      <Workbench key={active.id} exhibit={active} />
+      {showHouseSampler ? <HouseWorkbench /> : <Workbench key={activeModel.id} exhibit={activeModel} />}
       <section id="exhibit-index" className="exhibit-index" aria-labelledby="exhibit-heading">
         <h2 id="exhibit-heading">Engineering exhibits</h2>
-        <div className="exhibit-grid">{exhibits.map((item, index) => {
+        <div className="exhibit-grid">{exhibitIndex.map((item, index) => {
           const Icon = exhibitIcons[index]
           return <a
             key={item.id}
             href={`./#exhibits/${item.id}`}
             className="exhibit-card"
-            aria-current={active.id === item.id ? 'true' : undefined}
+            aria-current={activeId === item.id ? 'true' : undefined}
             onClick={event => {
               if (page !== 'exhibits' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
               event.preventDefault()
