@@ -4,6 +4,7 @@
   "generator": "Coastal Building Generator 0.125.0",
   "archiveSha256": "f683a296c70e7c59f69ad80d8920742dc8f6a791771601952b9eb14647e8ca21",
   "blenderVersion": "5.3.1",
+  "generatorAuthor": "Andrew Gonzales",
   "houses": [
     {
       "id": "house-1",

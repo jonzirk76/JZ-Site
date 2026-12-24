@@ -21,7 +21,7 @@ docker run --rm -p 8080:8080 jz-portfolio
 
 ## House sampler
 
-The exhibit uses the supplied Switz house sampler exports. To reproduce the adapted GLBs and recipe manifest in `public/house-sampler/`, run `node scripts/modernize-house-sampler.mjs /path/to/extracted/house-sampler/site`. The input directory contains the original `houses.json` and `models/`. The published manifest records the original generator settings and the modernized design values.
+The exhibit adapts the supplied Switz house sampler exports, which were built with Andrew Gonzales’s Coastal Building Generator. To reproduce the adapted GLBs and recipe manifest in `public/house-sampler/`, run `node scripts/modernize-house-sampler.mjs /path/to/extracted/house-sampler/site`. The input directory contains the original `houses.json` and `models/`. The published manifest records the original generator settings and the modernized design values.
 
 ## GOLEM telemetry
 

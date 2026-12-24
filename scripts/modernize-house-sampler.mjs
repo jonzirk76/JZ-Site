@@ -16,7 +16,8 @@ globalThis.FileReader = class {
 const source = process.argv[2]
 if (!source) throw new Error('Pass the directory containing the original houses.json and models/.')
 const output = new URL('../public/house-sampler/', import.meta.url)
-const input = JSON.parse(await readFile(join(source, 'houses.json'), 'utf8'))
+const { houses, ...sourceBatch } = JSON.parse(await readFile(join(source, 'houses.json'), 'utf8'))
+const input = { ...sourceBatch, generatorAuthor: 'Andrew Gonzales', houses }
 const designs = {
   'house-1': { name: 'Alloy house', facade: '#9aabb3', roof: '#293944', glazing: '#4d98a5', roofPitchDegrees: 15, roofOverhang: .38 },
   'house-2': { name: 'Slate house', facade: '#657885', roof: '#26343f', glazing: '#65aeba', roofPitchDegrees: 11, roofOverhang: .48 },

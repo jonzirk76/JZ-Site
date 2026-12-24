@@ -17,6 +17,7 @@ interface HouseSample {
 interface HouseBatch {
   seed: number
   generator: string
+  generatorAuthor: string
   houses: HouseSample[]
 }
 
@@ -96,7 +97,7 @@ export function HouseWorkbench() {
               <div><dt>House seed</dt><dd>{house.settings.seed}</dd></div>
               <div><dt>Batch seed</dt><dd>{batch.seed}</dd></div>
             </dl>
-            <p className="component-description">Four seeded house designs from {batch.generator}, adapted with standing-seam roofs and ribbon windows.</p>
+            <p className="component-description">Based on the {batch.generator} by {batch.generatorAuthor}.</p>
             <div className="house-downloads">
               <a className="button-primary" href={modelUrl} download><Download size={15} aria-hidden="true" /> Download GLB</a>
               <a className="secondary-link" href={recipesUrl} download><FileJson size={15} aria-hidden="true" /> Recipes JSON</a>
