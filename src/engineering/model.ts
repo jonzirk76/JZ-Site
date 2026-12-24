@@ -56,10 +56,11 @@ export interface Exhibit {
   description: string
   assumptions: string
   parameter: Parameter
+  secondaryParameter?: Parameter
   defaultSelection: string
   camera: Vec3
   target: Vec3
-  generate: (value: number) => Component[]
+  generate: (value: number, secondaryValue?: number) => Component[]
 }
 
 export function distance(a: Vec3, b: Vec3) {

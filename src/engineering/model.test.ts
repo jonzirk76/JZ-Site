@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { exhibits } from './exhibits.ts'
 import { billOfMaterials, componentMass, distance, feet, inches, scheduleMaterials, sectionProperties, solidVolume } from './model.ts'
-import type { Point2, Solid, Vec3 } from './model.ts'
+import type { Point2, Solid } from './model.ts'
 
 const byId = Object.fromEntries(exhibits.map(item => [item.id, item]))
 
@@ -106,70 +106,137 @@ test('each facade bay adds three panel cassettes, a rail, and three carrier clip
   assert.deepEqual(four.map((row, index) => row.quantity - three[index].quantity), [3, 1, 3])
 })
 
-test('truss chord webs and flanges share each end plane, with 12-inch horizontal eaves', () => {
-  const { min, max, step } = byId.trusses.parameter
+function* trussConfigurations() {
+  const truss = byId.trusses
+  const { min, max, step } = truss.parameter
+  const pitchRange = truss.secondaryParameter!
   for (let span = min; span <= max; span += step) {
-    const chords = byId.trusses.generate(span).filter(item => item.assembly === 'Chords')
+    for (let pitch = pitchRange.min; pitch <= pitchRange.max; pitch += pitchRange.step) {
+      yield { span, pitch, parts: truss.generate(span, pitch) }
+    }
+  }
+}
+
+const midpoint = ([ax, ay]: Point2, [bx, by]: Point2): Point2 => [(ax + bx) / 2, (ay + by) / 2]
+function near(actual: number, expected: number) {
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`)
+}
+
+test('truss channels have square end cuts and only the top chords project past the heels', () => {
+  for (const { span, pitch, parts } of trussConfigurations()) {
     const halfSpan = feet(span) / 2
-    const eaveX = halfSpan + inches(12)
-    const heelY = inches(9)
-    const pitch = 5 / 12
-    const chordDrop = inches(2.5) * Math.hypot(1, pitch)
+    const chords = parts.filter(part => part.assembly === 'Chords')
+    const webs = parts.filter(part => part.assembly === 'Web members')
+    assert.equal(chords.length, 3)
     for (const chord of chords) {
-      for (const solid of chord.solids) {
+      const [face] = chord.solids
+      assert.equal(face.kind, 'prism')
+      const [a, b, c, d] = face.outline
+      const [start, end] = [midpoint(a, d), midpoint(b, c)]
+      const axis = [end[0] - start[0], end[1] - start[1]]
+      const projection = ([x, y]: Point2) => ((x - start[0]) * axis[0] + (y - start[1]) * axis[1]) / Math.hypot(...axis)
+      const length = Math.hypot(...axis)
+      for (const [index, solid] of chord.solids.entries()) {
         assert.equal(solid.kind, 'prism')
-        const [startLow, endLow, endHigh, startHigh] = solid.outline
-        if (chord.id === 'bottom') {
-          for (const [x, y] of [startLow, startHigh]) {
-            assert.ok(Math.abs(y - (heelY + pitch * (halfSpan - x) - chordDrop)) < 1e-10)
-          }
-          for (const [x, y] of [endLow, endHigh]) {
-            assert.ok(Math.abs(y - (heelY + pitch * (halfSpan + x) - chordDrop)) < 1e-10)
-          }
-        } else {
-          const [startX, endX] = chord.id === 'top-left' ? [-eaveX, 0] : [0, eaveX]
-          for (const [x] of [startLow, startHigh]) assert.ok(Math.abs(x - startX) < 1e-10)
-          for (const [x] of [endLow, endHigh]) assert.ok(Math.abs(x - endX) < 1e-10)
+        const [first, last, lastEdge, firstEdge] = solid.outline.map(projection)
+        near(first, firstEdge)
+        near(last, lastEdge)
+        assert.ok(first >= -1e-9 && last <= length + 1e-9)
+        if (index < 3) {
+          near(first, 0)
+          near(last, length)
+        }
+      }
+      const reach = Math.max(Math.abs(start[0]), Math.abs(end[0]))
+      near(reach, halfSpan + (chord.id === 'bottom' ? 0 : inches(12)))
+      near(Math.abs(axis[1] / axis[0]), chord.id === 'bottom' ? 0 : pitch / 12)
+    }
+
+    for (const side of ['left', 'right'] as const) {
+      const heel = parts.find(part => part.id === `heel-${side}`)!
+      const face = heel.solids[0]
+      assert.equal(face.kind, 'prism')
+      const [a, b, c, d] = face.outline
+      const [foot, top] = [midpoint(a, d), midpoint(b, c)]
+      near(foot[0], top[0])
+      near(Math.abs(foot[0]), halfSpan - inches(1.25))
+      assert.ok(top[1] > foot[1])
+      const diagonals = webs.filter(web => web.id === `web-${side}` || web.id.startsWith(`web-${side}-`))
+      assert.equal(diagonals.length, 4)
+      for (const [index, web] of diagonals.entries()) {
+        const sheet = web.solids[0]
+        assert.equal(sheet.kind, 'prism')
+        const [a, b, c, d] = sheet.outline
+        const deltaX = midpoint(b, c)[0] - midpoint(a, d)[0]
+        assert.equal(Math.sign(deltaX), (side === 'right' ? 1 : -1) * (index % 2 === 0 ? 1 : -1))
+      }
+    }
+    for (const web of webs) {
+      for (const solid of web.solids) {
+        assert.equal(solid.kind, 'prism')
+        assert.ok(solid.outline.every(([x]) => Math.abs(x) <= halfSpan))
+      }
+    }
+  }
+})
+
+test('truss screws pass through the nested web tabs and their seats', () => {
+  function containsShank(solid: Extract<Solid, { kind: 'prism' }>, shank: Extract<Solid, { kind: 'cylinder' }>) {
+    const [x, y] = shank.from
+    const crosses = solid.outline.map(([ax, ay], index) => {
+      const [bx, by] = solid.outline[(index + 1) % solid.outline.length]
+      return ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay)
+    })
+    return shank.from[2] <= solid.fromZ && shank.to[2] >= solid.toZ &&
+      (crosses.every(value => value >= shank.radius) || crosses.every(value => value <= -shank.radius))
+  }
+
+  for (const { span, pitch, parts } of trussConfigurations()) {
+    const byPartId = new Map(parts.map(part => [part.id, part]))
+    const chords = parts.filter(part => part.assembly === 'Chords')
+    const webs = parts.filter(part => part.assembly === 'Web members')
+    const peak = byPartId.get('peak-joint')!
+    const dropTab = peak.solids[3]
+    assert.equal(dropTab.kind, 'prism')
+    const screws = billOfMaterials(parts).find(row => row.designation === 'SC-01')
+    assert.equal(screws?.quantity, 48)
+
+    for (const web of webs) {
+      const [tab] = web.solids
+      assert.equal(tab.kind, 'prism')
+      for (const joint of [0, 1]) {
+        for (const index of [0, 1]) {
+          const screw = byPartId.get(`screw-${web.id}-${joint}-${index}`)!
+          const [shank] = screw.solids
+          assert.equal(shank.kind, 'cylinder')
+          assert.ok(containsShank(tab, shank), `${span} ft at ${pitch}:12: ${screw.id} misses its web`)
+          const seats: Solid[] = joint === 1 && web.id === 'king' ? [dropTab] : chords.map(chord => chord.solids[0])
+          const hits = seats.filter(seat => seat.kind === 'prism' && containsShank(seat, shank))
+          assert.equal(hits.length, 1, `${span} ft at ${pitch}:12: ${screw.id} misses its seat`)
+          assert.equal(hits[0].kind, 'prism')
+          near(tab.toZ, hits[0].fromZ)
         }
       }
     }
   }
 })
 
-test('truss screws pass through both lapped channel faces at every supported span', () => {
-  function containsShank(outline: readonly Point2[], [x, y]: Vec3, radius: number) {
-    const crosses = outline.map(([ax, ay], index) => {
-      const [bx, by] = outline[(index + 1) % outline.length]
-      return ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay)
-    })
-    return crosses.every(value => value >= radius) || crosses.every(value => value <= -radius)
-  }
-  function passesThrough(solid: Solid, shank: Extract<Solid, { kind: 'cylinder' }>) {
-    return solid.kind === 'prism' && shank.from[2] <= solid.fromZ && shank.to[2] >= solid.toZ
-      && containsShank(solid.outline, shank.from, shank.radius)
-  }
-
-  const { min, max, step } = byId.trusses.parameter
-  for (let span = min; span <= max; span += step) {
-    const components = byId.trusses.generate(span)
-    const chords = components.filter(item => item.assembly === 'Chords')
-    const webs = components.filter(item => item.assembly === 'Web members')
-    const screws = components.filter(item => item.designation === 'SC-01')
-    assert.equal(chords.length, 3)
-    assert.equal(webs.length, 3)
-    assert.equal(screws.length, 12)
-    assert.equal(components.length, 18)
-    assert.equal(billOfMaterials(components).find(row => row.designation === 'SC-01')?.quantity, 12)
-
-    for (const web of webs) {
-      const webScrews = screws.filter(item => item.id.startsWith(`screw-${web.id}-`))
-      assert.equal(webScrews.length, 4)
-      for (const screw of webScrews) {
-        const [shank] = screw.solids
-        assert.ok(shank.kind === 'cylinder')
-        assert.ok(passesThrough(web.solids[0], shank), `${span}: ${screw.id} misses its web`)
-        assert.equal(chords.filter(chord => passesThrough(chord.solids[0], shank)).length, 1, `${span}: ${screw.id} misses its chord`)
-      }
+test('the peak joint leaves follow the selected pitch and share a pivot', () => {
+  for (const { pitch, parts } of trussConfigurations()) {
+    const peak = parts.find(part => part.id === 'peak-joint')!
+    const pin = parts.find(part => part.id === 'peak-pin')!
+    assert.equal(peak.properties['Roof pitch'], `${pitch}:12`)
+    assert.deepEqual(pin.anchor, peak.anchor)
+    const [shank] = pin.solids
+    assert.equal(shank.kind, 'cylinder')
+    for (const [index, leaf] of peak.solids.slice(0, 2).entries()) {
+      assert.equal(leaf.kind, 'prism')
+      const [a, b, c, d] = leaf.outline
+      const [start, end] = [midpoint(a, d), midpoint(b, c)]
+      const slope = (end[1] - start[1]) / (end[0] - start[0])
+      near(slope, (index === 0 ? 1 : -1) * pitch / 12)
+      near(start[1] + slope * (shank.from[0] - start[0]), shank.from[1])
+      assert.ok(shank.from[2] <= leaf.fromZ && shank.to[2] >= leaf.toZ)
     }
   }
 })
@@ -189,13 +256,12 @@ test('truss channel solids do not interpenetrate at any supported span', () => {
     }))
   }
 
-  const { min, max, step } = byId.trusses.parameter
-  for (let span = min; span <= max; span += step) {
-    const solids = byId.trusses.generate(span).flatMap(item =>
+  for (const { span, pitch, parts } of trussConfigurations()) {
+    const solids = parts.flatMap(item =>
       item.solids.filter(solid => solid.kind === 'prism').map(solid => ({ id: item.id, solid })))
     for (const [index, a] of solids.entries()) {
       for (const b of solids.slice(index + 1)) {
-        assert.ok(!overlaps(a.solid, b.solid), `${span} ft: ${a.id} intersects ${b.id}`)
+        assert.ok(!overlaps(a.solid, b.solid), `${span} ft at ${pitch}:12: ${a.id} intersects ${b.id}`)
       }
     }
   }
