@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { exhibits } from './exhibits.ts'
 import { billOfMaterials, componentMass, distance, feet, inches, scheduleMaterials, sectionProperties, solidVolume } from './model.ts'
-import type { Point2, Solid } from './model.ts'
+import type { Component, Point2, Solid } from './model.ts'
 
 const byId = Object.fromEntries(exhibits.map(item => [item.id, item]))
 
@@ -122,6 +122,35 @@ function near(actual: number, expected: number) {
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`)
 }
 
+type Prism = Extract<Solid, { kind: 'prism' }>
+type Cylinder = Extract<Solid, { kind: 'cylinder' }>
+
+function edgeOffset([ax, ay]: Point2, [bx, by]: Point2, [x, y]: Point2) {
+  return ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay)
+}
+
+function hasClearance(outline: readonly Point2[], point: Point2, radius: number) {
+  const offsets = outline.map((start, index) => edgeOffset(start, outline[(index + 1) % outline.length], point))
+  return offsets.every(value => value >= radius - 1e-9) || offsets.every(value => value <= 1e-9 - radius)
+}
+
+function containsShank(solid: Prism, shank: Cylinder) {
+  const [x, y] = shank.from
+  return shank.from[2] <= solid.fromZ && shank.to[2] >= solid.toZ && hasClearance(solid.outline, [x, y], shank.radius)
+}
+
+function assertSeated(chord: Component, piece: Solid, end: 'start' | 'end') {
+  const [front, spine, rear] = chord.solids
+  assert.ok(front.kind === 'prism' && spine.kind === 'prism' && rear.kind === 'prism' && piece.kind === 'prism')
+  assert.ok(piece.fromZ >= rear.toZ && piece.toZ <= front.fromZ)
+  const indices = end === 'start' ? [0, 3] : [1, 2]
+  for (const index of indices) {
+    const point: Point2 = piece.outline[index]
+    assert.ok(hasClearance(front.outline, point, 0), `${chord.id}: end falls beyond the flange`)
+    assert.ok(edgeOffset(spine.outline[0], spine.outline[1], point) < 0, `${chord.id}: end crosses the channel back`)
+  }
+}
+
 test('truss channels have square end cuts and only the top chords project past the heels', () => {
   for (const { span, pitch, parts } of trussConfigurations()) {
     const halfSpan = feet(span) / 2
@@ -129,9 +158,19 @@ test('truss channels have square end cuts and only the top chords project past t
     const webs = parts.filter(part => part.assembly === 'Web members')
     assert.equal(chords.length, 3)
     for (const chord of chords) {
-      const [face] = chord.solids
-      assert.equal(face.kind, 'prism')
+      const [face, spine, rear] = chord.solids
+      assert.equal(chord.solids.length, 3)
+      assert.ok(face.kind === 'prism' && spine.kind === 'prism' && rear.kind === 'prism')
+      assert.deepEqual(face.outline, rear.outline)
+      near(spine.fromZ, rear.toZ)
+      near(spine.toZ, face.fromZ)
       const [a, b, c, d] = face.outline
+      const [backStart, , , backOuter] = spine.outline
+      const flangeWidth = edgeOffset(a, b, d)
+      near(flangeWidth, inches(1.5))
+      near(edgeOffset(a, b, backOuter), flangeWidth)
+      near(edgeOffset(a, b, backStart), flangeWidth - inches(5 / 64))
+      assert.equal(Math.sign(backOuter[1] - a[1]), chord.id === 'bottom' ? -1 : 1)
       const [start, end] = [midpoint(a, d), midpoint(b, c)]
       const axis = [end[0] - start[0], end[1] - start[1]]
       const projection = ([x, y]: Point2) => ((x - start[0]) * axis[0] + (y - start[1]) * axis[1]) / Math.hypot(...axis)
@@ -180,17 +219,7 @@ test('truss channels have square end cuts and only the top chords project past t
   }
 })
 
-test('truss screws pass through the nested web tabs and their seats', () => {
-  function containsShank(solid: Extract<Solid, { kind: 'prism' }>, shank: Extract<Solid, { kind: 'cylinder' }>) {
-    const [x, y] = shank.from
-    const crosses = solid.outline.map(([ax, ay], index) => {
-      const [bx, by] = solid.outline[(index + 1) % solid.outline.length]
-      return ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay)
-    })
-    return shank.from[2] <= solid.fromZ && shank.to[2] >= solid.toZ &&
-      (crosses.every(value => value >= shank.radius) || crosses.every(value => value <= -shank.radius))
-  }
-
+test('hollow square tubes seat inside the chords and screws pass through each tube wall and seat', () => {
   for (const { span, pitch, parts } of trussConfigurations()) {
     const byPartId = new Map(parts.map(part => [part.id, part]))
     const chords = parts.filter(part => part.assembly === 'Chords')
@@ -202,26 +231,41 @@ test('truss screws pass through the nested web tabs and their seats', () => {
     assert.equal(screws?.quantity, 48)
 
     for (const web of webs) {
-      const [tab] = web.solids
-      assert.equal(tab.kind, 'prism')
+      const [front, rear, left, right] = web.solids
+      assert.equal(web.solids.length, 4)
+      assert.ok(front.kind === 'prism' && rear.kind === 'prism' && left.kind === 'prism' && right.kind === 'prism')
+      const [a, b, , d] = front.outline
+      near(edgeOffset(a, b, d), inches(1.5))
+      near(front.toZ - rear.fromZ, inches(1.5))
+      assert.deepEqual(front.outline, rear.outline)
+      for (const face of [front, rear]) near(face.toZ - face.fromZ, inches(1 / 16))
+      for (const wall of [left, right]) {
+        near(wall.fromZ, rear.toZ)
+        near(wall.toZ, front.fromZ)
+        near(edgeOffset(a, b, wall.outline[3]) - edgeOffset(a, b, wall.outline[0]), inches(1 / 16))
+      }
       for (const joint of [0, 1]) {
         for (const index of [0, 1]) {
           const screw = byPartId.get(`screw-${web.id}-${joint}-${index}`)!
           const [shank] = screw.solids
           assert.equal(shank.kind, 'cylinder')
-          assert.ok(containsShank(tab, shank), `${span} ft at ${pitch}:12: ${screw.id} misses its web`)
+          assert.ok(containsShank(front, shank), `${span} ft at ${pitch}:12: ${screw.id} misses its web`)
           const seats: Solid[] = joint === 1 && web.id === 'king' ? [dropTab] : chords.map(chord => chord.solids[0])
           const hits = seats.filter(seat => seat.kind === 'prism' && containsShank(seat, shank))
           assert.equal(hits.length, 1, `${span} ft at ${pitch}:12: ${screw.id} misses its seat`)
           assert.equal(hits[0].kind, 'prism')
-          near(tab.toZ, hits[0].fromZ)
+          near(front.toZ, hits[0].fromZ)
+          const chord = chords.find(part => part.solids[0] === hits[0])
+          if (chord) {
+            for (const wall of web.solids) assertSeated(chord, wall, joint === 0 ? 'start' : 'end')
+          }
         }
       }
     }
   }
 })
 
-test('the peak joint leaves follow the selected pitch and share a pivot', () => {
+test('the peak joint leaves fit inside the top chords and pivot with the selected pitch', () => {
   for (const { pitch, parts } of trussConfigurations()) {
     const peak = parts.find(part => part.id === 'peak-joint')!
     const pin = parts.find(part => part.id === 'peak-pin')!
@@ -237,6 +281,17 @@ test('the peak joint leaves follow the selected pitch and share a pivot', () => 
       near(slope, (index === 0 ? 1 : -1) * pitch / 12)
       near(start[1] + slope * (shank.from[0] - start[0]), shank.from[1])
       assert.ok(shank.from[2] <= leaf.fromZ && shank.to[2] >= leaf.toZ)
+      const side = index === 0 ? 'left' : 'right'
+      const chord = parts.find(part => part.id === `top-${side}`)!
+      assertSeated(chord, leaf, 'end')
+      const [flange] = chord.solids
+      assert.equal(flange.kind, 'prism')
+      for (const number of [0, 1]) {
+        const screw = parts.find(part => part.id === `screw-peak-${side}-${number}`)!
+        const [jointShank] = screw.solids
+        assert.equal(jointShank.kind, 'cylinder')
+        assert.ok(containsShank(flange, jointShank) && containsShank(leaf, jointShank))
+      }
     }
   }
 })

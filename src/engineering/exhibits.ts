@@ -98,15 +98,15 @@ function truss(span: number, pitch = trussPitch.initial) {
   const eaveX = halfSpan + trussOverhang
   const ridgeSetback = inches(1.75)
   const chordHalfDepth = inches(1.75)
-  const chordFlange = inches(1.5)
+  const chordHalfFlange = inches(0.75)
   const chordThickness = inches(5 / 64)
-  const chordFront = chordFlange / 2
+  const chordFront = chordHalfDepth
   const chordInside = chordFront - chordThickness
-  const webHalfDepth = inches(0.75)
-  const webFlange = inches(0.875)
+  const webSize = inches(1.5)
+  const webHalfSize = webSize / 2
   const webThickness = inches(1 / 16)
-  const webBack = chordInside - webThickness
-  const endClearance = inches(1 / 16)
+  const webBack = chordInside - webSize
+  const seatDepth = chordHalfFlange - chordThickness - inches(1 / 16)
 
   function memberLine(from: Point2, to: Point2) {
     const dx = to[0] - from[0]
@@ -131,7 +131,6 @@ function truss(span: number, pitch = trussPitch.initial) {
     peak: memberLine([0, ridgeY - inches(3.25)], [1, ridgeY - inches(3.25)]),
   }
   type Seat = keyof typeof lines
-  const reliefs: Record<Exclude<Seat, 'peak'>, [number, number][]> = { left: [], right: [], bottom: [] }
   const webs: Component[] = []
   const fasteners: Component[] = []
 
@@ -159,34 +158,27 @@ function truss(span: number, pitch = trussPitch.initial) {
       const along = (offset - dot(delta(origin, line.from), line.normal)) / dot(web.axis, line.normal)
       return shift(origin, web.axis, along)
     }
-    const webStrip = (low: number, high: number, offset: number) =>
-      [cutAt('bottom', low, offset), cutAt(topSeat, low, offset), cutAt(topSeat, high, offset), cutAt('bottom', high, offset)]
-    const tongue = inches(1.125)
-    const flangeStop = -chordHalfDepth - endClearance
-    const anchor: Vec3 = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2, webBack]
+    const webStrip = (low: number, high: number) =>
+      [cutAt('bottom', low, seatDepth), cutAt(topSeat, low, seatDepth), cutAt(topSeat, high, seatDepth), cutAt('bottom', high, seatDepth)]
+    const fullWidth = webStrip(-webHalfSize, webHalfSize)
+    const anchor: Vec3 = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2, chordInside]
     webs.push(component(id, code, name, 'Web members', 'steel', anchor, [0, 0, -0.3], [
-      prism(webStrip(-webHalfDepth, webHalfDepth, tongue), webBack, chordInside),
-      prism(webStrip(-webHalfDepth, -webHalfDepth + webThickness, flangeStop), chordInside - webFlange, webBack),
-      prism(webStrip(webHalfDepth - webThickness, webHalfDepth, flangeStop), chordInside - webFlange, webBack),
+      prism(fullWidth, chordInside - webThickness, chordInside),
+      prism(fullWidth, webBack, webBack + webThickness),
+      prism(webStrip(-webHalfSize, -webHalfSize + webThickness), webBack + webThickness, chordInside - webThickness),
+      prism(webStrip(webHalfSize - webThickness, webHalfSize), webBack + webThickness, chordInside - webThickness),
     ], {
-      description: note ?? 'The web ends sit between the chord flanges. The channel returns stop short of each flat fastening tab.',
+      description: note ?? 'The ends of the hollow square tube seat between the inward-facing chord flanges.',
       properties: {
-        Profile: 'Unlipped C-channel', 'Depth × flange': formatDimensions(2 * webHalfDepth, webFlange),
-        Thickness: formatInches(webThickness, 64),
-        'Centerline length': formatInches(Math.hypot(...delta(cutAt(topSeat, 0, tongue), cutAt('bottom', 0, tongue)))),
+        Profile: 'Square steel tube', 'Outside dimensions': formatDimensions(webSize, webSize),
+        'Wall thickness': formatInches(webThickness, 64),
+        'Centerline length': formatInches(Math.hypot(...delta(cutAt(topSeat, 0, seatDepth), cutAt('bottom', 0, seatDepth)))),
         Position: position,
       },
       annotation: id === 'heel-right' ? { label: 'Vertical heel web', anchor, placement: 'right' } : undefined,
     }))
 
     for (const [joint, seat] of (['bottom', topSeat] as const).entries()) {
-      if (seat !== 'peak') {
-        // Relieve the inside corner of the chord return where the flat web tab enters its channel.
-        const line = lines[seat]
-        const crossings = [-chordHalfDepth, -chordHalfDepth + chordThickness].flatMap(offset =>
-          [-webHalfDepth, webHalfDepth].map(across => dot(delta(cutAt(seat, across, offset), line.from), line.axis)))
-        reliefs[seat].push([Math.min(...crossings) - endClearance, Math.max(...crossings) + endClearance])
-      }
       for (const [column, across] of [-inches(0.375), inches(0.375)].entries()) {
         addScrew(`screw-${id}-${joint}-${column}`, cutAt(seat, across, 0), chordFront,
           `${position} ${name.toLowerCase()}, ${joint === 0 ? 'bottom' : 'top'} ${column + 1}`)
@@ -210,7 +202,7 @@ function truss(span: number, pitch = trussPitch.initial) {
         `${label} bay ${index + 1}`, sign * low, side, sign * high)
     }
     addWeb(`heel-${side}`, 'WB-03', 'Vertical heel web', label, sign * heelX, side, sign * heelX,
-      'The vertical web closes the final bracing bay at the end of the bottom chord. The top chord continues past the heel to the eave.')
+      'This square tube closes the final bracing bay at the heel. The top chord continues past the heel to the eave.')
   }
   addWeb('king', 'WB-02', 'King post', 'Center', 0, 'peak', 0,
     'The center web connects the bottom chord to the drop tab on the adjustable peak joint.')
@@ -223,28 +215,22 @@ function truss(span: number, pitch = trussPitch.initial) {
     const line = lines[seat]
     const [start, end] = ends.map(x => alongAtX(line, x))
     const anchor: Vec3 = [...pointOn(line, (start + end) / 2), chordFront]
-    const innerReturn = (a: number, b: number, fromZ: number, toZ: number) =>
-      prism(strip(line, a, b, -chordHalfDepth, -chordHalfDepth + chordThickness), fromZ, toZ)
+    // The closed back sits outside the truss. Both flanges project inward toward the web members.
+    const flange = strip(line, start, end, -chordHalfFlange, chordHalfFlange)
     const solids = [
-      prism(strip(line, start, end, -chordHalfDepth, chordHalfDepth), chordInside, chordFront),
-      prism(strip(line, start, end, chordHalfDepth - chordThickness, chordHalfDepth), -chordFront, chordInside),
-      innerReturn(start, end, -chordFront, webBack),
+      prism(flange, chordInside, chordFront),
+      prism(strip(line, start, end, chordHalfFlange - chordThickness, chordHalfFlange), -chordInside, chordInside),
+      prism(flange, -chordFront, -chordInside),
     ]
-    let cursor = start
-    for (const [low, high] of reliefs[seat].sort((a, b) => a[0] - b[0])) {
-      if (low >= end) break
-      if (low > cursor) solids.push(innerReturn(cursor, low, webBack, chordInside))
-      cursor = Math.min(end, Math.max(cursor, high))
-    }
-    if (cursor < end) solids.push(innerReturn(cursor, end, webBack, chordInside))
     const isBottom = seat === 'bottom'
     return component(id, mark, name, 'Chords', 'steel', anchor, explode, solids, {
-      description: isBottom ? 'A small C-channel with square cuts at each end beside the vertical heel webs.'
-        : 'A small C-channel with square cuts at the peak and eave. The top chord projects 12 inches past the heel.',
+      description: isBottom ? 'The channel opens upward to receive the square web tubes. Square cuts end the chord at the heels.'
+        : 'The channel opens downward to receive the web tubes and the peak joint. The square-cut chord projects 12 inches past the heel.',
       properties: {
-        Profile: 'Unlipped C-channel', 'Depth × flange': formatDimensions(2 * chordHalfDepth, chordFlange),
+        Profile: 'Unlipped C-channel', 'Depth × flange': formatDimensions(2 * chordHalfDepth, 2 * chordHalfFlange),
         Thickness: formatInches(chordThickness, 64), 'Centerline length': formatInches(end - start),
-        'End cuts': 'Square to member', ...(!isBottom && { 'Horizontal overhang': formatInches(trussOverhang) }), Position: position,
+        Opening: isBottom ? 'Upward' : 'Downward', 'End cuts': 'Square to member',
+        ...(!isBottom && { 'Horizontal overhang': formatInches(trussOverhang) }), Position: position,
       },
       annotation: seat === 'left' ? { label: 'C-channel chord', anchor, placement: 'left' } : undefined,
     })
@@ -255,28 +241,29 @@ function truss(span: number, pitch = trussPitch.initial) {
   const rightLeaf = memberLine([0, ridgeY], [feet(1), ridgeY - inches(pitch)])
   const leafStart = -inches(0.625)
   const leafEnd = inches(7.5)
-  const halfLeaf = inches(1)
-  const jointFront = chordFront + 2 * jointThickness
-  const peakAnchor: Vec3 = [0, ridgeY, jointFront]
-  const peak = component('peak-joint', 'PJ-01', 'Adjustable peak joint', 'Ridge connection', 'steel', peakAnchor, [0, 0.19, 0.25], [
-    prism(strip(leftLeaf, leafStart, leafEnd, -halfLeaf, halfLeaf), chordFront, chordFront + jointThickness),
-    prism(strip(rightLeaf, leafStart, leafEnd, -halfLeaf, halfLeaf), chordFront + jointThickness, jointFront),
-    prism(strip(rightLeaf, inches(3), leafEnd, -halfLeaf, halfLeaf), chordFront, chordFront + jointThickness),
+  const halfLeaf = inches(0.5)
+  const leafStep = chordInside - jointThickness
+  const pinBack = leafStep - jointThickness
+  const peakAnchor: Vec3 = [0, ridgeY, chordFront]
+  const peak = component('peak-joint', 'PJ-01', 'Adjustable peak joint', 'Ridge connection', 'steel', peakAnchor, [0, -0.16, 0.25], [
+    prism(strip(leftLeaf, leafStart, leafEnd, -halfLeaf, halfLeaf), leafStep, chordInside),
+    prism(strip(rightLeaf, leafStart, leafEnd, -halfLeaf, halfLeaf), pinBack, leafStep),
+    prism(strip(rightLeaf, inches(3), leafEnd, -halfLeaf, halfLeaf), leafStep, chordInside),
     prism(strip(lines.peak, -inches(0.75), inches(0.75), -inches(1.125), inches(3.875)), chordInside, chordFront),
   ], {
-    description: 'Two leaves pivot about a common pin and follow the top chords as the roof pitch changes. A drop tab connects the king post.',
+    description: 'Two leaves slide inside the open top chords. The pin lets the leaves follow the roof pitch, and a drop tab connects the king post.',
     properties: { 'Roof pitch': `${pitch}:12`, 'Leaf thickness': formatInches(jointThickness), 'Joint type': 'Pinned hinge' },
     annotation: { label: 'Adjustable peak joint', anchor: peakAnchor, placement: 'right' },
   })
   const pivotRadius = inches(0.1875)
-  const pin = component('peak-pin', 'PN-01', 'Ridge pivot pin', 'Ridge connection', 'fastener', peakAnchor, [0, 0.19, 0.39], [
-    cylinder([0, ridgeY, chordInside], peakAnchor, pivotRadius),
-    cylinder([0, ridgeY, chordInside - inches(0.125)], [0, ridgeY, chordInside], inches(0.325), 6),
-    cylinder(peakAnchor, [0, ridgeY, jointFront + inches(0.125)], inches(0.325), 6),
+  const pin = component('peak-pin', 'PN-01', 'Ridge pivot pin', 'Ridge connection', 'fastener', peakAnchor, [0, -0.16, 0.39], [
+    cylinder([0, ridgeY, pinBack], peakAnchor, pivotRadius),
+    cylinder([0, ridgeY, pinBack - inches(0.125)], [0, ridgeY, pinBack], inches(0.325), 6),
+    cylinder(peakAnchor, [0, ridgeY, chordFront + inches(0.125)], inches(0.325), 6),
   ], { properties: { Diameter: formatInches(2 * pivotRadius) } })
-  for (const [label, line, surface] of [['Left', leftLeaf, chordFront + jointThickness], ['Right', rightLeaf, jointFront]] as const) {
+  for (const [label, line] of [['Left', leftLeaf], ['Right', rightLeaf]] as const) {
     for (const [index, along] of [inches(4), inches(6)].entries()) {
-      addScrew(`screw-peak-${label.toLowerCase()}-${index}`, pointOn(line, along), surface, `${label} ridge leaf ${index + 1}`, 'Ridge connection')
+      addScrew(`screw-peak-${label.toLowerCase()}-${index}`, pointOn(line, along), chordFront, `${label} ridge leaf ${index + 1}`, 'Ridge connection')
     }
   }
   return [...chords, ...webs, peak, pin, ...fasteners]
@@ -368,7 +355,7 @@ function storage(levels: number) {
 
 export const exhibits: Exhibit[] = [
   { id: 'trusses', title: 'Light-gauge trusses', category: 'Cold-formed steel', modelId: 'T-101', assembly: 'Gable roof truss', description: 'Small C-channel chords frame zigzag webs, vertical heels, and a pinned peak joint.',
-    assumptions: 'Square-cut, unlipped channels use uniform thickness. Flat web tabs nest inside the chords at relieved flanges. Bracing stops at the vertical heels. The 12 in overhang is measured horizontally along the top chord centerline. The pinned peak joint follows the roof pitch.',
+    assumptions: 'The top channels open downward and the bottom channel opens upward. Hollow square web tubes and the peak joint leaves nest between the channel flanges. Bracing stops at the vertical heels. The pinned peak joint follows the roof pitch.',
     parameter: { label: 'Truss span', unit: 'ft', min: 12, max: 18, step: 1, initial: 14 }, secondaryParameter: trussPitch,
     defaultSelection: 'top-left', camera: [1.55, 2.15, 8.25], target: [0, 0.84, 0], generate: truss },
   { id: 'facade', title: 'Facade systems', category: 'Building envelope', modelId: 'F-201', assembly: 'Rainscreen panel assembly', description: 'Modular aluminum cassettes with discrete carrier clips and a rail subframe.',
