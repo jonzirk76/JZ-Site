@@ -8,8 +8,8 @@ const byId = Object.fromEntries(exhibits.map(item => [item.id, item]))
 
 for (const exhibit of exhibits) {
   test(`${exhibit.title} produces deterministic, internally consistent assemblies across its parameter range`, () => {
-    const { min, max, step, initial } = exhibit.parameter
-    for (const value of new Set([min, min + step, initial, max - step, max])) {
+    const { min, max, step } = exhibit.parameter
+    for (let value = min; value <= max; value += step) {
       const components = exhibit.generate(value)
       const ids = components.map(item => item.id)
       assert.deepEqual(exhibit.generate(value), components)
@@ -27,28 +27,77 @@ for (const exhibit of exhibits) {
       assert.deepEqual(rows.flatMap(row => row.ids).sort(), ids.sort())
       assert.equal(rows.reduce((sum, row) => sum + row.quantity, 0), components.length)
       const total = components.reduce((sum, item) => sum + componentMass(item), 0)
+      assert.ok(Math.abs(total - rows.reduce((sum, row) => sum + row.mass, 0)) < 0.000001)
       assert.ok(Math.abs(total - scheduleMaterials(components).reduce((sum, row) => sum + row.mass, 0)) < 0.000001)
     }
     assert.notDeepEqual(exhibit.generate(min), exhibit.generate(max))
   })
 }
 
-test('steel gross section mass agrees with wide-flange geometry and fasteners aggregate by designation', () => {
+test('steel section properties and gross BOM masses agree with the modeled dimensions', () => {
   const length = 7.5
   const components = byId.steel.generate(length)
   const beam = components.find(item => item.id === 'beam')!
+  const column = components.find(item => item.id === 'column')!
   const section = sectionProperties(beam.section!)
   assert.ok(Math.abs(section.area / inches(1) ** 2 - 26.5) < 1e-10)
-  assert.ok(section.majorInertia > section.minorInertia)
+  assert.ok(Math.abs(section.majorInertia / inches(1) ** 4 - 1358.2083333333333) < 1e-9)
+  assert.ok(Math.abs(section.minorInertia / inches(1) ** 4 - 143.0520833333333) < 1e-9)
+  assert.ok(Math.abs(sectionProperties(column.section!).area / inches(1) ** 2 - 57.25) < 1e-10)
   assert.ok(Math.abs(componentMass(beam) - section.area * feet(length) * 7850) < 1e-10)
-  const rows = billOfMaterials(components)
-  assert.equal(rows.find(row => row.designation === 'F-01')?.quantity, 4)
-  assert.equal(rows.find(row => row.designation === 'F-02')?.quantity, 4)
-  const weldComponent = components.find(item => item.id === 'weld')!
-  const weld = weldComponent.annotation!.weld!
-  assert.ok(Math.abs(distance(weld.from, weld.to) - inches(10)) < 1e-10)
-  assert.equal(weld.side, 'near')
-  assert.ok(Math.abs(componentMass(weldComponent) - 0.3125 * inches(1) ** 3 * 7850) < 1e-9)
+  const hexArea = 3 * Math.sqrt(3) / 2 * 1.125 ** 2
+  const shankArea = Math.PI * (1.125 / 2) ** 2
+  const expectedCubicInches = {
+    'B-01': 26.5 * 90,
+    'C-01': 57.25 * 118,
+    'PL-01': 14.5 * 12 * 0.75,
+    'PL-02': 28 * 27 * 2,
+    'W-01': 0.25 ** 2 / 2 * 10,
+    'F-01': 4 * (shankArea * 1.25 + hexArea * 1.5),
+    'F-02': 4 * (shankArea * 4.5 + hexArea * 1.125),
+  }
+  const rows = new Map(billOfMaterials(components).map(row => [row.designation, row]))
+  assert.equal(rows.size, Object.keys(expectedCubicInches).length)
+  assert.equal(rows.get('F-01')?.quantity, 4)
+  assert.equal(rows.get('F-02')?.quantity, 4)
+  for (const [mark, expected] of Object.entries(expectedCubicInches)) {
+    assert.ok(Math.abs(rows.get(mark)!.mass - expected * 0.0254 ** 3 * 7850) < 1e-9, mark)
+  }
+})
+
+test('the modeled shear tab meets the column and each bolt spans the beam web and tab', () => {
+  const { min, max, step } = byId.steel.parameter
+  const check = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-10)
+  for (let length = min; length <= max; length += step) {
+    const components = byId.steel.generate(length)
+    const [, , beamWeb] = components.find(item => item.id === 'beam')!.solids
+    const [, columnFlange] = components.find(item => item.id === 'column')!.solids
+    const [plate] = components.find(item => item.id === 'shear-plate')!.solids
+    assert.ok(beamWeb.kind === 'box' && columnFlange.kind === 'box' && plate.kind === 'box')
+    const columnFace = columnFlange.center[0] + columnFlange.size[0] / 2
+    const beamEnd = beamWeb.center[0] - beamWeb.size[0] / 2
+    const plateFace = plate.center[2] + plate.size[2] / 2
+    check(plate.center[0] - plate.size[0] / 2, columnFace)
+    check(beamEnd - columnFace, inches(1))
+    check(plate.center[2] - plate.size[2] / 2, beamWeb.size[2] / 2)
+    const weld = components.find(item => item.id === 'weld')!.annotation!.weld!
+    check(distance(weld.from, weld.to), inches(10))
+    for (const point of [weld.from, weld.to]) {
+      check(point[0], columnFace)
+      check(point[2], plateFace)
+    }
+    assert.equal(weld.side, 'near')
+    const bolts = components.filter(item => item.designation === 'F-01')
+    for (const [index, { solids: [shank] }] of bolts.entries()) {
+      assert.equal(shank.kind, 'cylinder')
+      check(shank.from[2], -beamWeb.size[2] / 2)
+      check(shank.to[2], plateFace)
+      check(shank.from[0] - columnFace, inches(10.25))
+      check(shank.from[1] - plate.center[1], inches((index - 1.5) * 2.75))
+      assert.ok(shank.from[0] - shank.radius > beamEnd)
+      assert.ok(shank.from[0] + shank.radius < plate.center[0] + plate.size[0] / 2)
+    }
+  }
 })
 
 test('each facade bay adds three panel cassettes, a rail, and three carrier clips', () => {
@@ -87,17 +136,17 @@ test('truss chord webs and flanges share each end plane, with 12-inch horizontal
   }
 })
 
-test('truss screws pass through the nested webs and C-channel faces at every supported span', () => {
-  function contains(outline: readonly Point2[], [x, y]: Vec3) {
+test('truss screws pass through both lapped channel faces at every supported span', () => {
+  function containsShank(outline: readonly Point2[], [x, y]: Vec3, radius: number) {
     const crosses = outline.map(([ax, ay], index) => {
       const [bx, by] = outline[(index + 1) % outline.length]
-      return (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+      return ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay)
     })
-    return crosses.every(value => value > 0) || crosses.every(value => value < 0)
+    return crosses.every(value => value >= radius) || crosses.every(value => value <= -radius)
   }
   function passesThrough(solid: Solid, shank: Extract<Solid, { kind: 'cylinder' }>) {
     return solid.kind === 'prism' && shank.from[2] <= solid.fromZ && shank.to[2] >= solid.toZ
-      && contains(solid.outline, shank.from)
+      && containsShank(solid.outline, shank.from, shank.radius)
   }
 
   const { min, max, step } = byId.trusses.parameter
@@ -120,6 +169,33 @@ test('truss screws pass through the nested webs and C-channel faces at every sup
         assert.ok(shank.kind === 'cylinder')
         assert.ok(passesThrough(web.solids[0], shank), `${span}: ${screw.id} misses its web`)
         assert.equal(chords.filter(chord => passesThrough(chord.solids[0], shank)).length, 1, `${span}: ${screw.id} misses its chord`)
+      }
+    }
+  }
+})
+
+test('truss channel solids do not interpenetrate at any supported span', () => {
+  function overlaps(a: Extract<Solid, { kind: 'prism' }>, b: Extract<Solid, { kind: 'prism' }>) {
+    const tolerance = 1e-9
+    if (Math.min(a.toZ, b.toZ) - Math.max(a.fromZ, b.fromZ) <= tolerance) return false
+    // Two convex outlines overlap only if their projections overlap on every edge normal.
+    return [a.outline, b.outline].every(outline => outline.every(([x, y], index) => {
+      const [nextX, nextY] = outline[(index + 1) % outline.length]
+      const length = Math.hypot(nextX - x, nextY - y)
+      const project = ([px, py]: Point2) => ((x - nextX) * py + (nextY - y) * px) / length
+      const p = a.outline.map(project)
+      const q = b.outline.map(project)
+      return Math.min(Math.max(...p), Math.max(...q)) - Math.max(Math.min(...p), Math.min(...q)) > tolerance
+    }))
+  }
+
+  const { min, max, step } = byId.trusses.parameter
+  for (let span = min; span <= max; span += step) {
+    const solids = byId.trusses.generate(span).flatMap(item =>
+      item.solids.filter(solid => solid.kind === 'prism').map(solid => ({ id: item.id, solid })))
+    for (const [index, a] of solids.entries()) {
+      for (const b of solids.slice(index + 1)) {
+        assert.ok(!overlaps(a.solid, b.solid), `${span} ft: ${a.id} intersects ${b.id}`)
       }
     }
   }

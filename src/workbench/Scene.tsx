@@ -329,7 +329,8 @@ export default function Scene(props: SceneProps) {
           const from = project(annotation.weld.from, component)
           const to = project(annotation.weld.to, component)
           const angle = Math.atan2(to.y - from.y, to.x - from.x)
-          const face = camera.position.z >= annotation.anchor[2] + component.explode[2] * explode ? 1 : -1
+          const weldZ = (annotation.weld.from[2] + annotation.weld.to[2]) / 2 + component.explode[2] * explode
+          const face = camera.position.z >= weldZ ? 1 : -1
           weld.style.transform = `translate(-5px, -5px) rotate(${angle}rad) scaleY(${annotation.weld.side === 'near' ? face : -face})`
         }
       }

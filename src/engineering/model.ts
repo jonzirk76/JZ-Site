@@ -54,6 +54,7 @@ export interface Exhibit {
   modelId: string
   assembly: string
   description: string
+  assumptions: string
   parameter: Parameter
   defaultSelection: string
   camera: Vec3

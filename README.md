@@ -14,10 +14,10 @@ docker run --rm -p 8080:8080 jz-portfolio
 ## Engineering assumptions
 
 - The assembly exhibits display imperial units and calculate geometry and material quantities in SI. The truss span adjusts in 1 ft increments and the steel beam length in 6 in increments. The house sampler displays footprints in metres.
-- Steel section calculations use rectangular webs and flanges, gross geometry, and a density of about 490.1 lb/ft³. Beam inertia uses the centroidal axes of the idealized I-section. Bolt holes, rolled fillets, and coatings are omitted. Each repeated bolt assembly includes its simplified shaft, head, and nut.
-- The weld callout indicates the positive-Z plate face and follows the projected weld line and viewing side. Geometry and quantities are for this illustrative connection.
-- The light-gauge truss uses a 5:12 pitch and a 12 in horizontal overhang at each eave. The top chords have plumb cuts at the ridge and eaves, and the bottom chord has planar cuts against the top chords at the heels. The model includes nested channel webs and simplified self-drilling screws. Threads and hole deductions are omitted from the gross quantities.
-- BOM rows group occurrences by designation and material. Material schedules aggregate gross modeled volume multiplied by the density defined in `src/engineering/model.ts`.
+- B-01 and C-01 are exhibit part marks for idealized I-sections with rectangular webs and flanges. Their section properties use the centroidal axes and their mass uses 7,850 kg/m³ (about 490.1 lb/ft³). Standard AISC W-shape designations encode nominal depth and nominal weight per foot. [AISC shape designation conventions](https://www.aisc.org/globalassets/aisc/manual/v15.0-shapes-database/naming-convention-for-structural-steel-products-for-use-in-electronic-data-interchange-edi.pdf)
+- The shear tab meets the column flange and laps the beam web. Four 1⅛ in bolt shanks span the plate and web. A single ¼ in by 10 in fillet bead sits on the positive-Z plate face, 10¼ in from the bolt line. Bolt heads, nuts, and anchor rods are schematic. Connection capacity and foundation anchorage are outside the exhibit’s geometry and quantity scope. [AISC Steel Construction Manual](https://www.aisc.org/aisc/publications/steel-construction-manual/)
+- The light-gauge truss uses a 5:12 pitch and a 12 in horizontal overhang at each eave. The top chords have plumb cuts at the ridge and eaves, and the bottom chord has planar cuts at the heels. The web members use face laps with two simplified screws per end and shortened return flanges. The unlipped channels use uniform sheet thickness and sharp corners.
+- BOM rows group occurrences by part mark and material. Mass uses gross modeled volume multiplied by the density in `src/engineering/model.ts`, before any deductions for fastener holes or threads. Facade rails and rack members use solid envelopes, so the schedules report masses for the model geometry.
 
 ## House sampler
 

@@ -18,65 +18,71 @@ function wideFlange(center: Vec3, axis: 'x' | 'y', section: NonNullable<Componen
 
 function steel(span: number) {
   const length = feet(span)
-  const beamCenter = pointInches(-16.5 + span * 6, 85.5, 0)
   const columnCenter = pointInches(-25.5, 61, 0)
   const beam = { depth: inches(17), width: inches(9.5), web: inches(0.5), flange: inches(1), length }
   const column = { depth: inches(16), width: inches(16), web: inches(1), flange: inches(1.375), length: inches(118) }
-  const plateCenter = pointInches(-10.25, 85.5, 0.625)
+  const columnFace = columnCenter[0] + column.depth / 2
+  const beamEndClearance = inches(1)
+  const beamCenter: Vec3 = [columnFace + beamEndClearance + length / 2, inches(85.5), 0]
   const plateSize = pointInches(14.5, 12, 0.75)
-  const weldFrom = pointInches(-17.5, 80.5, 1)
-  const weldTo = pointInches(-17.5, 90.5, 1)
+  const plateCenter: Vec3 = [columnFace + plateSize[0] / 2, beamCenter[1], (beam.web + plateSize[2]) / 2]
+  const plateFace = beam.web / 2 + plateSize[2]
+  const weldFrom: Vec3 = [columnFace, plateCenter[1] - inches(5), plateFace]
+  const weldTo: Vec3 = [columnFace, plateCenter[1] + inches(5), plateFace]
   const weldLeg = inches(0.25)
+  const weldAnchor: Vec3 = [columnFace, plateCenter[1], plateFace]
+  const boltDiameter = inches(1.125)
+  const boltSpacing = inches(2.75)
+  const weldToBoltLine = inches(10.25)
   const baseCenter = pointInches(-25.5, 1, 0)
   const baseSize = pointInches(28, 2, 27)
   const parts = [
     component('beam', 'B-01', 'Wide-flange beam', 'Primary framing', 'steel', beamCenter, [0.68, 0.27, 0], wideFlange(beamCenter, 'x', beam), {
-      description: 'The beam web transfers shear through the bolted plate into the supporting column.',
-      section: beam, properties: { Section: `WF ${formatDimensions(beam.depth, beam.width)}`, Grade: 'ASTM A992', Length: formatInches(length) },
+      description: 'The model shows the shear load path from the beam web through the bolts and plate to the column flange.',
+      section: beam, properties: { Section: 'Idealized I-section', 'Assumed grade': 'ASTM A992', Length: formatInches(length), 'End clearance': formatInches(beamEndClearance) },
       annotation: { label: 'Wide-flange beam', anchor: [beamCenter[0] + length * 0.15, beamCenter[1] + beam.depth * 0.375, beam.width / 2], placement: 'right' },
     }),
     component('column', 'C-01', 'Wide-flange column', 'Primary framing', 'steel', columnCenter, [-0.4, 0, 0], wideFlange(columnCenter, 'y', column), {
       description: 'A wide-flange support receives load from the beam connection and transfers it to the base plate.',
-      section: column, properties: { Section: `WF ${formatDimensions(column.depth, column.width)}`, Grade: 'ASTM A992', Length: formatInches(column.length) },
+      section: column, properties: { Section: 'Idealized I-section', 'Assumed grade': 'ASTM A992', Length: formatInches(column.length) },
       annotation: { label: 'Wide-flange column', anchor: pointInches(-25.5, 103, 8), placement: 'left' },
     }),
     component('shear-plate', 'PL-01', 'Shear tab plate', 'Shear connection', 'steel', plateCenter, [0.08, 0.1, 0.46], [box(plateCenter, plateSize)], {
-      description: 'A single plate welded at the column and bolted through the beam web. The connection is shown with a representative bolt layout.',
-      properties: { Grade: 'ASTM A36', Thickness: formatInches(plateSize[2]), Dimensions: formatDimensions(plateSize[0], plateSize[1]) },
+      description: 'A single plate meets the column flange and carries a vertical row of four bolts through the beam web.',
+      properties: { 'Assumed grade': 'ASTM A36', Thickness: formatInches(plateSize[2]), Dimensions: formatDimensions(plateSize[0], plateSize[1]), 'Weld to bolt line': formatInches(weldToBoltLine) },
       annotation: { label: 'Shear tab plate', anchor: pointInches(-6.5, 80, 1), placement: 'right' },
     }),
-    component('weld', 'W-01', 'Fillet weld', 'Shear connection', 'steel', pointInches(-17.5, 85.5, 1), [-0.12, 0.02, 0.22], [{ kind: 'fillet', from: weldFrom, to: weldTo, leg: weldLeg }], {
-      description: 'The annotation follows the projected weld axis as the camera orbits. The near side is defined relative to the plate face at positive Z.',
-      properties: { Process: 'Illustrative fillet weld', Leg: formatInches(weldLeg), Length: formatInches(distance(weldFrom, weldTo)), Side: 'Near (+Z)' },
-      annotation: { label: `${formatInches(weldLeg)} fillet`, anchor: pointInches(-17.5, 85.5, 1.25), placement: 'below', weld: { from: weldFrom, to: weldTo, leg: weldLeg, side: 'near' } },
+    component('weld', 'W-01', 'Fillet weld', 'Shear connection', 'steel', weldAnchor, [-0.12, 0.02, 0.22], [{ kind: 'fillet', from: weldFrom, to: weldTo, leg: weldLeg }], {
+      description: 'One illustrative weld bead runs along the positive-Z plate face. The callout follows that bead as the camera orbits.',
+      properties: { Leg: formatInches(weldLeg), Length: formatInches(distance(weldFrom, weldTo)), Side: 'Positive Z plate face' },
+      annotation: { label: `${formatInches(weldLeg)} fillet`, anchor: [weldAnchor[0], weldAnchor[1], weldAnchor[2] + weldLeg], placement: 'below', weld: { from: weldFrom, to: weldTo, leg: weldLeg, side: 'near' } },
     }),
     component('base', 'PL-02', 'Column base plate', 'Foundation', 'steel', baseCenter, [0, -0.32, 0], [box(baseCenter, baseSize)], {
       description: 'The base plate provides a bearing surface and an interface for four anchor rods.',
-      properties: { Grade: 'ASTM A36', Thickness: formatInches(baseSize[1]), Dimensions: formatDimensions(baseSize[0], baseSize[2]) },
+      properties: { 'Assumed grade': 'ASTM A36', Thickness: formatInches(baseSize[1]), Dimensions: formatDimensions(baseSize[0], baseSize[2]) },
       annotation: { label: 'Base plate', anchor: pointInches(-31, 2, 12), placement: 'left' },
     }),
   ]
 
-  const boltDiameter = inches(1.125)
-  const boltSpacing = 2.75
   for (let index = 0; index < 4; index++) {
-    const y = 85.5 + (index - 1.5) * boltSpacing
-    const x = -7.25
-    const front = pointInches(x, y, 1)
-    const back = pointInches(x, y, -0.25)
+    const y = plateCenter[1] + (index - 1.5) * boltSpacing
+    const x = columnFace + weldToBoltLine
+    const front: Vec3 = [x, y, plateFace]
+    const back: Vec3 = [x, y, -beam.web / 2]
     parts.push(component(`bolt-${index + 1}`, 'F-01', 'Hex bolt assembly', 'Shear connection', 'fastener', front, [0.15, 0.12, 0.72], [
       cylinder(back, front, boltDiameter / 2),
-      cylinder(front, pointInches(x, y, 1.75), inches(1.125), 6),
-      cylinder(pointInches(x, y, -1), back, inches(1.125), 6),
-    ], { description: 'Bolt, head and nut form one schedule item. Repeated fasteners are aggregated by designation.', properties: { Diameter: formatInches(boltDiameter), Spacing: formatInches(inches(boltSpacing)), Position: `${index + 1} of 4` } }))
+      cylinder(front, [x, y, plateFace + inches(0.75)], inches(1.125), 6),
+      cylinder([x, y, back[2] - inches(0.75)], back, inches(1.125), 6),
+    ], { description: 'A simplified round shank, hex head, and nut form one schedule item.', properties: { Diameter: formatInches(boltDiameter), 'Vertical spacing': formatInches(boltSpacing), Grip: formatInches(distance(back, front)), Position: `${index + 1} of 4` } }))
   }
   const rodDiameter = inches(1.125)
   for (const [index, [x, z]] of [[-35.5, -10], [-35.5, 10], [-15.5, -10], [-15.5, 10]].entries()) {
     const plateTop = pointInches(x, 2, z)
+    const rodBottom = pointInches(x, -2.5, z)
     parts.push(component(`anchor-${index + 1}`, 'F-02', 'Anchor rod assembly', 'Foundation', 'fastener', plateTop, [0, 0.25, 0], [
-      cylinder(pointInches(x, -2.5, z), plateTop, rodDiameter / 2),
+      cylinder(rodBottom, plateTop, rodDiameter / 2),
       cylinder(plateTop, pointInches(x, 3.125, z), inches(1.125), 6),
-    ], { properties: { Diameter: formatInches(rodDiameter), Position: `${index + 1} of 4` } }))
+    ], { description: 'A short rod and nut show the base plate interface. The rod length applies to the rendered geometry.', properties: { Diameter: formatInches(rodDiameter), 'Modeled rod length': formatInches(distance(rodBottom, plateTop)), Position: `${index + 1} of 4` } }))
   }
   return parts
 }
@@ -93,7 +99,7 @@ function truss(span: number) {
   const front = inches(1.5)
   const chordInside = front - chordThickness
   const webThickness = inches(1 / 16)
-  const webInside = chordInside - webThickness
+  const webFace = front + webThickness
   const parts: Component[] = []
   const chordLines = nodes.map((from, index) => {
     const to = nodes[(index + 1) % nodes.length]
@@ -133,16 +139,16 @@ function truss(span: number) {
     ], {
       description: startX === null ? 'A cold-formed C-channel with planar heel cuts that fit against the underside of each top chord.'
         : 'A cold-formed C-channel with plumb cuts at the ridge and eave. The chord extends past the heel to form the eave.',
-      properties: { Profile: `${formatDimensions(chordHalfDepth * 2, front * 2)} C-channel`, Thickness: formatInches(chordThickness, 64), 'Centerline length': formatInches(Math.hypot(b[0] - a[0], b[1] - a[1])),
+      properties: { Profile: 'Idealized unlipped channel', 'Depth × flange': formatDimensions(chordHalfDepth * 2, front * 2), Thickness: formatInches(chordThickness, 64), 'Centerline length': formatInches(Math.hypot(b[0] - a[0], b[1] - a[1])),
         ...(startX === null ? {} : { 'Horizontal overhang': formatInches(trussOverhang) }), Position: position },
       annotation: index === 0 ? { label: 'C-channel chord', anchor, placement: 'left' } : undefined,
     }))
   }
 
   const webs = [
-    { id: 'web-left', code: 'WB-01', name: 'Diagonal web', position: 'Left', from: [-length / 4, heelY + rise / 2], to: [-inches(6.5), heelY], explode: [-0.18, 0, -0.38] },
-    { id: 'web-right', code: 'WB-01', name: 'Diagonal web', position: 'Right', from: [length / 4, heelY + rise / 2], to: [inches(6.5), heelY], explode: [0.18, 0, -0.38] },
-    { id: 'king', code: 'WB-02', name: 'King post', position: 'Center', from: nodes[1], to: [0, heelY], explode: [0, 0, -0.46] },
+    { id: 'web-left', code: 'WB-01', name: 'Diagonal web', position: 'Left', from: [-length / 4, heelY + rise / 2], to: [-inches(10), heelY], explode: [-0.18, 0, 0.32] },
+    { id: 'web-right', code: 'WB-01', name: 'Diagonal web', position: 'Right', from: [length / 4, heelY + rise / 2], to: [inches(10), heelY], explode: [0.18, 0, 0.32] },
+    { id: 'king', code: 'WB-02', name: 'King post', position: 'Center', from: nodes[1], to: [0, heelY], explode: [0, 0, 0.39] },
   ] as const
   for (const { id, code, name, position, from, to, explode } of webs) {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1])
@@ -164,33 +170,35 @@ function truss(span: number) {
     }
     const halfDepth = inches(1)
     const webWidth = inches(1.75)
-    const nestingOffset = inches(1.75)
-    const strip = (low: number, high: number) => {
-      const [lowStart, lowEnd] = ends(low, nestingOffset)
-      const [highStart, highEnd] = ends(high, nestingOffset)
+    const lapOffset = inches(1.75)
+    // The flat webs lap face to face. Shorter returns leave the lap and screw heads exposed.
+    const flangeStop = -chordHalfDepth
+    const strip = (low: number, high: number, chordOffset: number) => {
+      const [lowStart, lowEnd] = ends(low, chordOffset)
+      const [highStart, highEnd] = ends(high, chordOffset)
       return [lowStart, lowEnd, highEnd, highStart]
     }
-    const [start, end] = ends(0, nestingOffset)
-    const anchor: Vec3 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, chordInside]
+    const [start, end] = ends(0, lapOffset)
+    const anchor: Vec3 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, webFace]
     parts.push(component(id, code, name, 'Web members', 'steel', anchor, explode, [
-      prism(strip(-halfDepth, halfDepth), webInside, chordInside),
-      prism(strip(-halfDepth, -halfDepth + webThickness), chordInside - webWidth, webInside),
-      prism(strip(halfDepth - webThickness, halfDepth), chordInside - webWidth, webInside),
+      prism(strip(-halfDepth, halfDepth, lapOffset), front, webFace),
+      prism(strip(-halfDepth, -halfDepth + webThickness, flangeStop), webFace, front + webWidth),
+      prism(strip(halfDepth - webThickness, halfDepth, flangeStop), webFace, front + webWidth),
     ], {
-      description: 'A smaller C-channel nested at each end inside a chord and secured by two self-drilling screws per end.',
-      properties: { Profile: `${formatDimensions(halfDepth * 2, webWidth)} C-channel`, Thickness: formatInches(webThickness), 'Centerline length': formatInches(Math.hypot(end[0] - start[0], end[1] - start[1])), Position: position },
+      description: 'The web laps the face of each chord with two modeled screws per joint. The flanges stop short of the lap.',
+      properties: { Profile: 'Idealized unlipped channel', 'Depth × flange': formatDimensions(halfDepth * 2, webWidth), Thickness: formatInches(webThickness), 'Centerline length': formatInches(Math.hypot(end[0] - start[0], end[1] - start[1])), Position: position },
     }))
 
     const shankLength = inches(0.5)
     const shankDiameter = inches(7 / 32)
     for (const [column, across] of [-inches(0.5), inches(0.5)].entries()) {
       for (const [joint, [x, y]] of ends(across, inches(0.5)).entries()) {
-        const screwAnchor: Vec3 = [x, y, front + inches(3 / 16)]
-        parts.push(component(`screw-${id}-${joint}-${column}`, 'SC-01', 'Self-drilling screw', 'Web-to-chord fasteners', 'fastener', screwAnchor, [0, 0, 0.24 + column * 0.065], [
-          cylinder([x, y, front - shankLength], [x, y, front], shankDiameter / 2),
-          cylinder([x, y, front], screwAnchor, inches(7 / 32), 6),
+        const screwAnchor: Vec3 = [x, y, webFace + inches(3 / 16)]
+        parts.push(component(`screw-${id}-${joint}-${column}`, 'SC-01', 'Self-drilling screw', 'Web-to-chord fasteners', 'fastener', screwAnchor, [0, 0, 0.56 + column * 0.065], [
+          cylinder([x, y, webFace - shankLength], [x, y, webFace], shankDiameter / 2),
+          cylinder([x, y, webFace], screwAnchor, inches(7 / 32), 6),
         ], {
-          description: 'The screw passes through the chord face and the nested web. The model uses a simplified shank and hex head.',
+          description: 'The screw passes through the lapped web plates. The model uses a simplified shank and hex head.',
           properties: { Diameter: formatInches(shankDiameter, 32), 'Shank length': formatInches(shankLength), Position: `${position} web, ${joint === 0 ? 'top' : 'bottom'} ${column + 1}` },
           annotation: id === 'web-right' && joint === 0 && column === 1 ? { label: 'Web-to-chord screw', anchor: screwAnchor, placement: 'right' } : undefined,
         }))
@@ -285,8 +293,16 @@ function storage(levels: number) {
 }
 
 export const exhibits: Exhibit[] = [
-  { id: 'trusses', title: 'Light-gauge trusses', category: 'Cold-formed steel', modelId: 'T-101', assembly: 'Gable roof truss', description: 'A parameterized gable truss with overhanging C-channel top chords and screwed web members.', parameter: { label: 'Truss span', unit: 'ft', min: 12, max: 18, step: 1, initial: 14 }, defaultSelection: 'top-left', camera: [3.0, 2.5, 7.8], target: [0, 0.64, 0], generate: truss },
-  { id: 'facade', title: 'Facade systems', category: 'Building envelope', modelId: 'F-201', assembly: 'Rainscreen panel assembly', description: 'Modular aluminum cassettes with discrete carrier clips and a rail subframe.', parameter: { label: 'Panel bays', unit: 'bays', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'panel-1-1', camera: [4.3, 2.9, 7.5], target: [0, 1.2, 0], generate: facade },
-  { id: 'steel', title: 'Structural steel', category: 'Connections & assemblies', modelId: 'S-301', assembly: 'Beam-to-column connection', description: 'A bolted shear connection with inspectable members, fasteners, and welds.', parameter: { label: 'Beam length', unit: 'ft', min: 5, max: 10, step: 0.5, initial: 7.5 }, defaultSelection: 'beam', camera: [4.8, 3.34, 7.2], target: [0.42, 1.38, 0], generate: steel },
-  { id: 'storage', title: 'Automated storage', category: 'Material handling', modelId: 'R-401', assembly: 'Rack and shuttle system', description: 'An automated storage and retrieval system with addressable rack positions and a transfer shuttle.', parameter: { label: 'Rack levels', unit: 'levels', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'load-1-1', camera: [4.6, 3.4, 7.1], target: [0, 1.2, 0.35], generate: storage },
+  { id: 'trusses', title: 'Light-gauge trusses', category: 'Cold-formed steel', modelId: 'T-101', assembly: 'Gable roof truss', description: 'A parameterized gable truss with overhanging C-channel top chords and screwed web members.',
+    assumptions: 'Unlipped channels use sharp corners and uniform thickness. Webs lap the chord faces with two schematic screws per end. The ridge and heel cuts show member fit. This is a geometry and quantity model.',
+    parameter: { label: 'Truss span', unit: 'ft', min: 12, max: 18, step: 1, initial: 14 }, defaultSelection: 'top-left', camera: [3.0, 2.5, 7.8], target: [0, 0.64, 0], generate: truss },
+  { id: 'facade', title: 'Facade systems', category: 'Building envelope', modelId: 'F-201', assembly: 'Rainscreen panel assembly', description: 'Modular aluminum cassettes with discrete carrier clips and a rail subframe.',
+    assumptions: 'Cassette faces and returns use flat plates with sharp corners. Rails and clips use solid rectangular sections. Clip and rail interfaces are schematic.',
+    parameter: { label: 'Panel bays', unit: 'bays', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'panel-1-1', camera: [4.3, 2.9, 7.5], target: [0, 1.2, 0], generate: facade },
+  { id: 'steel', title: 'Structural steel', category: 'Connections & assemblies', modelId: 'S-301', assembly: 'Beam-to-column connection', description: 'A bolted shear connection with inspectable members, fasteners, and welds.',
+    assumptions: 'The shear tab uses four schematic bolts and one positive-Z fillet bead. Anchor rods show the base plate interface. This is a geometry and quantity model. Connection capacities are unevaluated.',
+    parameter: { label: 'Beam length', unit: 'ft', min: 5, max: 10, step: 0.5, initial: 7.5 }, defaultSelection: 'beam', camera: [4.8, 3.34, 7.2], target: [0.42, 1.38, 0], generate: steel },
+  { id: 'storage', title: 'Automated storage', category: 'Material handling', modelId: 'R-401', assembly: 'Rack and shuttle system', description: 'An automated storage and retrieval system with addressable rack positions and a transfer shuttle.',
+    assumptions: 'Uprights, supports, rails, and the shuttle use solid placeholders for their envelopes. Tote mass covers the container only. Rack joints are schematic.',
+    parameter: { label: 'Rack levels', unit: 'levels', min: 2, max: 6, step: 1, initial: 4 }, defaultSelection: 'load-1-1', camera: [4.6, 3.4, 7.1], target: [0, 1.2, 0.35], generate: storage },
 ]
