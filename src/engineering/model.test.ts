@@ -139,15 +139,15 @@ function containsShank(solid: Prism, shank: Cylinder) {
   return shank.from[2] <= solid.fromZ && shank.to[2] >= solid.toZ && hasClearance(solid.outline, [x, y], shank.radius)
 }
 
-function assertSeated(chord: Component, piece: Solid, end: 'start' | 'end') {
-  const [front, spine, rear] = chord.solids
+function assertSeated(channel: Solid[], piece: Solid, end: 'start' | 'end', label: string) {
+  const [front, spine, rear] = channel
   assert.ok(front.kind === 'prism' && spine.kind === 'prism' && rear.kind === 'prism' && piece.kind === 'prism')
   assert.ok(piece.fromZ >= rear.toZ && piece.toZ <= front.fromZ)
   const indices = end === 'start' ? [0, 3] : [1, 2]
   for (const index of indices) {
     const point: Point2 = piece.outline[index]
-    assert.ok(hasClearance(front.outline, point, 0), `${chord.id}: end falls beyond the flange`)
-    assert.ok(edgeOffset(spine.outline[0], spine.outline[1], point) < 0, `${chord.id}: end crosses the channel back`)
+    assert.ok(hasClearance(front.outline, point, 0), `${label}: end falls beyond the flange`)
+    assert.ok(edgeOffset(spine.outline[0], spine.outline[1], point) < 0, `${label}: end crosses the channel back`)
   }
 }
 
@@ -162,6 +162,7 @@ test('truss channels have square end cuts and only the top chords project past t
       assert.equal(chord.solids.length, 3)
       assert.ok(face.kind === 'prism' && spine.kind === 'prism' && rear.kind === 'prism')
       assert.deepEqual(face.outline, rear.outline)
+      near(face.fromZ - rear.toZ, inches(1.5 + 1 / 16))
       near(spine.fromZ, rear.toZ)
       near(spine.toZ, face.fromZ)
       const [a, b, c, d] = face.outline
@@ -225,8 +226,7 @@ test('hollow square tubes seat inside the chords and screws pass through each tu
     const chords = parts.filter(part => part.assembly === 'Chords')
     const webs = parts.filter(part => part.assembly === 'Web members')
     const peak = byPartId.get('peak-joint')!
-    const dropTab = peak.solids[3]
-    assert.equal(dropTab.kind, 'prism')
+    const socket = peak.solids.slice(6)
     const screws = billOfMaterials(parts).find(row => row.designation === 'SC-01')
     assert.equal(screws?.quantity, 48)
 
@@ -250,22 +250,21 @@ test('hollow square tubes seat inside the chords and screws pass through each tu
           const [shank] = screw.solids
           assert.equal(shank.kind, 'cylinder')
           assert.ok(containsShank(front, shank), `${span} ft at ${pitch}:12: ${screw.id} misses its web`)
-          const seats: Solid[] = joint === 1 && web.id === 'king' ? [dropTab] : chords.map(chord => chord.solids[0])
+          const isPeak = joint === 1 && web.id === 'king'
+          const seats: Solid[] = isPeak ? [socket[0]] : chords.map(chord => chord.solids[0])
           const hits = seats.filter(seat => seat.kind === 'prism' && containsShank(seat, shank))
           assert.equal(hits.length, 1, `${span} ft at ${pitch}:12: ${screw.id} misses its seat`)
           assert.equal(hits[0].kind, 'prism')
           near(front.toZ, hits[0].fromZ)
-          const chord = chords.find(part => part.solids[0] === hits[0])
-          if (chord) {
-            for (const wall of web.solids) assertSeated(chord, wall, joint === 0 ? 'start' : 'end')
-          }
+          const seat = isPeak ? socket : chords.find(part => part.solids[0] === hits[0])!.solids
+          for (const wall of web.solids) assertSeated(seat, wall, joint === 0 ? 'start' : 'end', screw.id)
         }
       }
     }
   }
 })
 
-test('the peak joint leaves fit inside the top chords and pivot with the selected pitch', () => {
+test('the clamshell sleeves fit the top chords and the center socket shares a pin with the left sleeve', () => {
   for (const { pitch, parts } of trussConfigurations()) {
     const peak = parts.find(part => part.id === 'peak-joint')!
     const pin = parts.find(part => part.id === 'peak-pin')!
@@ -273,24 +272,44 @@ test('the peak joint leaves fit inside the top chords and pivot with the selecte
     assert.deepEqual(pin.anchor, peak.anchor)
     const [shank] = pin.solids
     assert.equal(shank.kind, 'cylinder')
-    for (const [index, leaf] of peak.solids.slice(0, 2).entries()) {
-      assert.equal(leaf.kind, 'prism')
-      const [a, b, c, d] = leaf.outline
+    const left = peak.solids.slice(0, 3)
+    const right = peak.solids.slice(3, 6)
+    const [front, cap, rear] = peak.solids.slice(6)
+    assert.ok(front.kind === 'prism' && cap.kind === 'prism' && rear.kind === 'prism')
+    assert.deepEqual(front.outline, rear.outline)
+    near(front.fromZ - rear.toZ, inches(1.5 + 1 / 16))
+    near(cap.fromZ, rear.toZ)
+    near(cap.toZ, front.fromZ)
+    assert.ok(containsShank(front, shank) && containsShank(rear, shank))
+    for (const [side, sleeve] of [['left', left], ['right', right]] as const) {
+      const [face, spine, back] = sleeve
+      assert.ok(face.kind === 'prism' && spine.kind === 'prism' && back.kind === 'prism')
+      assert.deepEqual(face.outline, back.outline)
+      near(spine.fromZ, back.toZ)
+      near(spine.toZ, face.fromZ)
+      const [a, b, c, d] = face.outline
       const [start, end] = [midpoint(a, d), midpoint(b, c)]
       const slope = (end[1] - start[1]) / (end[0] - start[0])
-      near(slope, (index === 0 ? 1 : -1) * pitch / 12)
+      near(slope, (side === 'left' ? 1 : -1) * pitch / 12)
       near(start[1] + slope * (shank.from[0] - start[0]), shank.from[1])
-      assert.ok(shank.from[2] <= leaf.fromZ && shank.to[2] >= leaf.toZ)
-      const side = index === 0 ? 'left' : 'right'
-      const chord = parts.find(part => part.id === `top-${side}`)!
-      assertSeated(chord, leaf, 'end')
+      if (side === 'left') {
+        assert.ok(containsShank(face, shank) && containsShank(back, shank))
+      } else {
+        // The right sleeve flanges lap the socket cheeks in the gap between the chord ends.
+        near(face.toZ, front.fromZ)
+        near(back.fromZ, rear.toZ)
+        const overlap: Point2 = [start[0] + (end[0] - start[0]) / 80, start[1] + (end[1] - start[1]) / 80]
+        assert.ok(hasClearance(face.outline, overlap, 0) && hasClearance(front.outline, overlap, 0))
+      }
+      const chord: Component = parts.find(part => part.id === `top-${side}`)!
+      for (const wall of sleeve) assertSeated(chord.solids, wall, 'end', `${side} sleeve`)
       const [flange] = chord.solids
       assert.equal(flange.kind, 'prism')
       for (const number of [0, 1]) {
         const screw = parts.find(part => part.id === `screw-peak-${side}-${number}`)!
         const [jointShank] = screw.solids
         assert.equal(jointShank.kind, 'cylinder')
-        assert.ok(containsShank(flange, jointShank) && containsShank(leaf, jointShank))
+        assert.ok(containsShank(flange, jointShank) && containsShank(face, jointShank))
       }
     }
   }
