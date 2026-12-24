@@ -20,7 +20,7 @@ export const pages = {
   golem: {
     file: 'golem.html',
     title: 'GOLEM Distributed Generation | Jonathan Zirkle',
-    description: 'Follow a simulated generation job through scheduling, container execution, validation, and artifact collection.',
+    description: 'Follow a simulated Blender work order as GOLEM schedules, generates, validates, and publishes a parametric house.',
   },
 } as const
 
